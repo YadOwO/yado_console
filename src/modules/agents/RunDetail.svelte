@@ -20,6 +20,7 @@
     isRunActive,
     runStatusClass,
     runStatusLabel,
+    runStatusTone,
     severityLabel,
     shortSha,
     triggerLabel,
@@ -35,20 +36,6 @@
 
   /** 自动刷新间隔（运行没结束时） */
   const REFRESH_INTERVAL_MS = 5000;
-
-  /** 结论卡与状态圆点的颜色跟着运行状态走 */
-  function statusTone(status: string): string {
-    if (status === 'succeeded') {
-      return 'resolved';
-    }
-    if (status === 'needs_attention' || status === 'waiting') {
-      return 'pending';
-    }
-    if (status === 'failed' || status === 'interrupted') {
-      return 'danger';
-    }
-    return status === 'canceled' ? 'muted' : 'info';
-  }
 
   let run = $state<IRunDetail | null>(null);
   let errorText = $state<string | null>(null);
@@ -162,7 +149,7 @@
     {/if}
 
     {#if run.summary !== null || run.reason !== null}
-      <div class="card bar summary-card tone-{statusTone(run.status)}">
+      <div class="card bar summary-card tone-{runStatusTone(run.status)}">
         <span class="card-label">结论</span>
         {#if run.summary !== null}<p class="summary-text">{run.summary}</p>{/if}
         {#if run.reason !== null}<p class="reason">{run.reason}</p>{/if}

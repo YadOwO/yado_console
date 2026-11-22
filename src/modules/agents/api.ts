@@ -565,6 +565,18 @@ export function runStatusClass(status: string): string {
   return `status status-${runStatusInfo(status).tone}`;
 }
 
+/**
+ * 运行状态对应的卡片色条 .tone-*：和状态胶囊共用一张表；
+ * 胶囊里灰色的状态（排队中、运行中、不认识的）色条用 info，已取消用 muted
+ */
+export function runStatusTone(status: string): string {
+  if (status === 'canceled') {
+    return 'muted';
+  }
+  const tone = runStatusInfo(status).tone;
+  return tone === 'neutral' ? 'info' : tone;
+}
+
 /** 运行是否还没结束 */
 export function isRunActive(status: string): boolean {
   return status === 'queued' || status === 'running';

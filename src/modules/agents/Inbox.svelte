@@ -31,6 +31,7 @@
     runStatusClass,
     runStatusLabel,
     severityLabel,
+    type CommandInput,
     type IInboxItem,
     type InboxAction,
   } from './api';
@@ -49,11 +50,20 @@
     items: IInboxItem[];
   }
 
+  /** 点了就发、不用写备注的处理：不修、已处理（新功能的「不合」、知道了）、接着跑 */
+  type DirectAction = Extract<InboxAction, 'wontfix' | 'done' | 'retry'>;
+
   /** 要先写备注的处理：交给主审、按备注修改、派 agent 过一遍、同意、拒绝 */
-  type PanelMode = Exclude<InboxAction, 'wontfix' | 'done' | 'retry'>;
+  type PanelMode = Exclude<InboxAction, DirectAction>;
+
+  /** 同意或拒绝（新功能的同意就是「合」） */
+  type DecideMode = Extract<PanelMode, 'approve' | 'reject'>;
 
   /** 给主审或验证者写补充信息的处理：备注框更大，上限是 DELEGATE_NOTE_MAX */
-  type AgentMode = Exclude<PanelMode, 'approve' | 'reject'>;
+  type AgentMode = Exclude<PanelMode, DecideMode>;
+
+  /** 发给 Mac 的「处理待办」指令内容 */
+  type ResolvePayload = Extract<CommandInput, { type: 'inbox.resolve' }>['payload'];
 
   /** 按实例分组，组和组内都保持 hub 给的先后 */
   const groups = $derived.by(() => {
@@ -154,7 +164,7 @@
   }
 
   /** 同意或拒绝后会怎样：按等你点头的种类和决定；新功能的「合」也走这里确认 */
-  function decideHint(item: IInboxItem, decision: 'approve' | 'reject'): string {
+  function decideHint(item: IInboxItem, decision: DecideMode): string {
     if (isDoneFeature(item)) {
       return 'Mac 上把 feat 分支接到最新的开发分支，动过就再跑一遍检查，都通过才推上去，推上的删掉 feat 分支。没合成会回到待办。';
     }
@@ -186,7 +196,7 @@
    */
   async function send(item: IInboxItem, action: InboxAction, label: string, noteText = ''): Promise<void> {
     const key = inboxKey(item);
-    const payload: { itemId: string; action: InboxAction; note?: string } = { itemId: item.id, action };
+    const payload: ResolvePayload = { itemId: item.id, action };
     if (noteText !== '') {
       payload.note = noteText;
     }
@@ -205,7 +215,7 @@
   }
 
   /** 不修、已处理、知道了、接着跑；新功能的 done 就是「不合」 */
-  function resolve(item: IInboxItem, action: 'wontfix' | 'done' | 'retry'): void {
+  function resolve(item: IInboxItem, action: DirectAction): void {
     const label = action === 'retry' ? '接着跑' : action === 'wontfix' ? '标记不修' : isDoneFeature(item) ? '不合' : '标记已处理';
     void send(item, action, label);
   }
