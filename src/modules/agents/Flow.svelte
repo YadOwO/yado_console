@@ -95,6 +95,14 @@
   });
 </script>
 
+{#snippet instanceList()}
+  <ul class="list">
+    {#each instances as instance (`${instance.machineId}/${instance.id}`)}
+      <li><InstanceRow {instance} {machines} onChanged={() => void afterCommand()} /></li>
+    {/each}
+  </ul>
+{/snippet}
+
 <section class="page">
   <a class="back muted" href="/agents">← 总览</a>
 
@@ -132,11 +140,7 @@
           还没有实例。挂本机的系列文件夹，在 Mac 上用 <span class="mono">agentctl instance add {flowType} &lt;文件夹&gt;</span> 建。
         </p>
       {:else}
-        <ul class="list">
-          {#each instances as instance (`${instance.machineId}/${instance.id}`)}
-            <li><InstanceRow {instance} {machines} onChanged={() => void afterCommand()} /></li>
-          {/each}
-        </ul>
+        {@render instanceList()}
       {/if}
       {#if flowType === IMPLEMENT_FLOW}
         <p class="hint">
@@ -167,11 +171,7 @@
       {#if instances.length === 0 && !isCreating}
         <p class="empty">还没有仓库。点「新建」选一个仓库开始。</p>
       {:else if instances.length > 0}
-        <ul class="list">
-          {#each instances as instance (`${instance.machineId}/${instance.id}`)}
-            <li><InstanceRow {instance} {machines} onChanged={() => void afterCommand()} /></li>
-          {/each}
-        </ul>
+        {@render instanceList()}
       {/if}
     {/if}
 

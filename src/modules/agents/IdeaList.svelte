@@ -32,7 +32,7 @@
   }
 
   /** 处理方式：adopted 是采纳并开工，done 是你自己做完了（没走流程） */
-  type Decision = 'adopted' | 'discarded' | 'done';
+  type Decision = Exclude<IIdea['status'], 'open'>;
 
   /** 按钮上的处理方式 */
   const DECISION_LABEL: Record<Decision, string> = { adopted: '采纳并开工', discarded: '丢弃', done: '已实现' };

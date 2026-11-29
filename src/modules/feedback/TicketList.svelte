@@ -58,6 +58,14 @@
     navigate(search === '' ? '/feedback' : `/feedback?${search}`, { replace: true });
   }
 
+  /** 当前的筛选条件，「全部」不传 */
+  function currentFilter(): { status?: TicketStatus; product?: ProductCode } {
+    return {
+      status: status === 'all' ? undefined : status,
+      product: product === 'all' ? undefined : product,
+    };
+  }
+
   /**
    * 从第一页重新加载。
    *
@@ -72,10 +80,7 @@
     }
     errorText = null;
     try {
-      const page = await listTickets({
-        status: status === 'all' ? undefined : status,
-        product: product === 'all' ? undefined : product,
-      });
+      const page = await listTickets(currentFilter());
       if (version !== loadVersion) {
         return;
       }
@@ -100,11 +105,7 @@
     const version = loadVersion;
     isLoadingMore = true;
     try {
-      const page = await listTickets({
-        status: status === 'all' ? undefined : status,
-        product: product === 'all' ? undefined : product,
-        before: nextBefore,
-      });
+      const page = await listTickets({ ...currentFilter(), before: nextBefore });
       if (version !== loadVersion) {
         return;
       }
