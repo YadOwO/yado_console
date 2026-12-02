@@ -29,7 +29,7 @@ pnpm build      # 构建并检查体积预算
 ## 首次上线（一次性）
 
 1. **GitHub**：创建仓库 `YadOwO/yado_console` 并推送。
-2. **DNS**：添加 A 记录 `console` → `8.163.21.152`。
+2. **DNS**：添加 A 记录 `console` → `43.153.106.134`。
 3. **Logto**：Console → Applications → 新建 **Single page app**，名称「芽豆管理端」：
    - Redirect URIs：`https://console.yado1225.top/callback`、`http://localhost:5175/callback`
    - Post sign-out redirect URIs：`https://console.yado1225.top/`、`http://localhost:5175/`
@@ -39,7 +39,7 @@ pnpm build      # 构建并检查体积预算
 5. **站点目录与部署脚本**：
    ```bash
    install -d -o yado -g yado -m 755 /opt/yado/nginx/html/yado-console
-   # 本机：scp deploy/scripts/deploy-yado-console.sh root@8.163.21.152:/opt/yado/scripts/
+   # 本机：scp deploy/scripts/deploy-yado-console.sh root@43.153.106.134:/opt/yado/scripts/
    chown yado:yado /opt/yado/scripts/deploy-yado-console.sh && chmod 755 /opt/yado/scripts/deploy-yado-console.sh
    ```
 6. **CI 密钥**：
@@ -64,7 +64,7 @@ pnpm build      # 构建并检查体积预算
 ## 回滚
 
 ```bash
-ssh root@8.163.21.152
+ssh root@43.153.106.134
 cd /opt/yado/nginx/html/yado-console
 ls releases                                   # 版本目录名是发布时刻，如 20261030153000
 ln -sfn releases/<上一个版本> .current.tmp && mv -T .current.tmp current
