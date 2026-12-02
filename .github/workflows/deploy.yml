@@ -54,8 +54,9 @@ jobs:
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           # 地址与主机公钥都不是秘密（IP 可从 DNS 查到），写在此处便于换机器时一处修改。
-          DEPLOY_HOST: 8.163.21.152
-          DEPLOY_HOST_KEY: 8.163.21.152 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDKbBzF0ynrtwRHKNsekYVMLHNnT7yTiNZpyaig0WzP6
+          # 管理端只放在美国服务器（腾讯云美国），大陆服务器不部署。
+          DEPLOY_HOST: 43.153.106.134
+          DEPLOY_HOST_KEY: 43.153.106.134 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM/6NCXedVHD9Zo54mFeYU4EeDkWcXJsSIHGyj6NSM44
         run: |
           install -m 700 -d ~/.ssh
           echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
