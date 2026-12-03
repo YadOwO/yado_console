@@ -7,7 +7,7 @@
 | --- | --- |
 | 地址 | `https://console.yado1225.top`（泛域名证书已覆盖） |
 | 登录 | 芽豆统一登录（Logto）的单页应用，管理员账号 `admin` |
-| 后端 | yado_hub `https://hub-api.yado1225.top` |
+| 后端 | yado_hub `https://hub-api.yado1225.top`（美国）；意见反馈可切到广州 `https://cn-hub-api.yado1225.top`，登录 `https://cn-accounts.yado1225.top` |
 | 服务器目录 | `/opt/yado/nginx/html/yado-console/`（`current` 软链指向当前版本） |
 
 ## 本地开发

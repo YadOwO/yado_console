@@ -2,8 +2,10 @@
  * 意见反馈的管理接口：yado_hub `/v1/admin/feedback/*`，结构以 yado_hub 的 openapi.json 为准。
  *
  * 每个用户在每个产品下只有一个对话，后端按消息自动拆成反馈单；管理员回复归入最新一单，不改变状态。
+ * 美国、广州的反馈各存在自己的 yado_hub 里，每个接口都要指明查哪套服务器；对话 ID 只在它所在的那套里有效。
  */
-import { HUB } from '../../lib/hub';
+import type { ServerId } from '../../lib/config';
+import { HUBS } from '../../lib/hub';
 import { request } from '../../lib/http';
 
 /** 单条消息正文的最大长度，与后端一致（按 JavaScript 字符串长度，即 UTF-16 计） */
@@ -122,24 +124,25 @@ export interface ITicketFilter {
 const PAGE_SIZE = 30;
 
 /** 反馈单列表 */
-export function listTickets(filter: ITicketFilter): Promise<ITicketPage> {
-  return request<ITicketPage>(HUB, '/v1/admin/feedback/tickets', {
+export function listTickets(server: ServerId, filter: ITicketFilter): Promise<ITicketPage> {
+  return request<ITicketPage>(HUBS[server], '/v1/admin/feedback/tickets', {
     query: { status: filter.status, product: filter.product, before: filter.before, limit: PAGE_SIZE },
   });
 }
 
 /** 对话详情：产品、用户与全部反馈单 */
-export function getConversation(conversationId: string): Promise<IConversation> {
-  return request<IConversation>(HUB, `/v1/admin/feedback/conversations/${conversationId}`);
+export function getConversation(server: ServerId, conversationId: string): Promise<IConversation> {
+  return request<IConversation>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}`);
 }
 
 /**
  * 对话消息，按序号倒序分页。
  *
+ * @param server 对话所在的服务器
  * @param before 只取比它旧的消息；不传表示从最新开始
  */
-export function listMessages(conversationId: string, before?: number): Promise<IMessagePage> {
-  return request<IMessagePage>(HUB, `/v1/admin/feedback/conversations/${conversationId}/messages`, {
+export function listMessages(server: ServerId, conversationId: string, before?: number): Promise<IMessagePage> {
+  return request<IMessagePage>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}/messages`, {
     query: { before, limit: PAGE_SIZE },
   });
 }
@@ -147,18 +150,24 @@ export function listMessages(conversationId: string, before?: number): Promise<I
 /**
  * 回复用户。
  *
+ * @param server 对话所在的服务器
  * @param messageId 客户端生成的消息 ID；重试时沿用同一个，后端据此去重
  */
-export function sendReply(conversationId: string, messageId: string, content: string): Promise<IMessage> {
-  return request<IMessage>(HUB, `/v1/admin/feedback/conversations/${conversationId}/messages`, {
+export function sendReply(
+  server: ServerId,
+  conversationId: string,
+  messageId: string,
+  content: string,
+): Promise<IMessage> {
+  return request<IMessage>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}/messages`, {
     method: 'POST',
     body: { id: messageId, content },
   });
 }
 
 /** 修改反馈单状态；只有对话最新一单能改回待处理 */
-export function updateTicketStatus(ticketId: string, status: TicketStatus): Promise<ITicket> {
-  return request<ITicket>(HUB, `/v1/admin/feedback/tickets/${ticketId}/status`, {
+export function updateTicketStatus(server: ServerId, ticketId: string, status: TicketStatus): Promise<ITicket> {
+  return request<ITicket>(HUBS[server], `/v1/admin/feedback/tickets/${ticketId}/status`, {
     method: 'POST',
     body: { status },
   });

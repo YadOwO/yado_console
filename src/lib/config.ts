@@ -17,6 +17,37 @@ export const HUB_RESOURCE = 'https://api.yado1225.top/hub';
 /** yado_hub 地址 */
 export const HUB_API: string = import.meta.env.VITE_HUB_API ?? 'https://hub-api.yado1225.top';
 
+/** 广州那套的统一登录（Logto）地址 */
+export const CN_LOGTO_ENDPOINT: string =
+  import.meta.env.VITE_CN_LOGTO_ENDPOINT ?? 'https://cn-accounts.yado1225.top';
+
+/** 广州那套的 yado_hub 地址 */
+export const CN_HUB_API: string = import.meta.env.VITE_CN_HUB_API ?? 'https://cn-hub-api.yado1225.top';
+
+/**
+ * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
+ *
+ * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈可以切到广州，广州要另外登录一次。
+ * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
+ */
+export const SERVERS = [
+  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT, hubApi: HUB_API },
+  { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT, hubApi: CN_HUB_API },
+] as const;
+
+/** 服务器代号：us 美国，cn 广州 */
+export type ServerId = (typeof SERVERS)[number]['id'];
+
+/** 判断是否为服务器代号 */
+export function isServerId(value: string | null): value is ServerId {
+  return SERVERS.some((server) => server.id === value);
+}
+
+/** 服务器的显示名 */
+export function serverName(id: ServerId): string {
+  return SERVERS.find((server) => server.id === id)?.name ?? id;
+}
+
 /** 本地开发跳过登录：只在 pnpm dev 下生效，生产构建里恒为 false，相关分支会被整段删掉 */
 export const IS_AUTH_DEV_BYPASS: boolean = import.meta.env.DEV && import.meta.env.VITE_AUTH_DEV_BYPASS === 'true';
 

@@ -5,9 +5,12 @@
  * 错误码与提示沿用后端的 { code, message }。
  */
 import { getAccessToken } from './auth';
+import type { ServerId } from './config';
 
-/** 一个后端：地址与它在 Logto 中的 API 资源标识 */
+/** 一个后端：在哪套服务器、地址与它在 Logto 中的 API 资源标识 */
 export interface IBackend {
+  /** 所在服务器，决定用哪个 Logto 取 token */
+  server: ServerId;
   /** 后端地址，如 https://hub-api.yado1225.top */
   baseUrl: string;
   /** API 资源标识，如 https://api.yado1225.top/hub */
@@ -81,7 +84,7 @@ export async function request<T>(backend: IBackend, path: string, options: IRequ
 
   let token: string;
   try {
-    token = await getAccessToken(backend.resource);
+    token = await getAccessToken(backend.server, backend.resource);
   } catch {
     // refresh token 过期或被吊销时 SDK 会抛错，统一按登录失效处理
     throw new ApiError(401, 'TOKEN_UNAVAILABLE', '登录已失效，请重新登录');

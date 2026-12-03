@@ -3,14 +3,16 @@
    * 对话详情：一个用户在一个产品下的全部消息，按反馈单分段，可以回复和修改最新一单的状态。
    *
    * 打开期间每 15 秒（页面可见时）拉一次最新消息，回到页面时立即拉一次。
+   * 对话在哪套服务器由地址栏的 ?server= 决定（列表页生成链接时带上），美国不写。
    */
   import { onMount, tick } from 'svelte';
 
   import { refreshBadges } from '../../lib/admin-status.svelte';
-  import { productName } from '../../lib/config';
+  import { signIn } from '../../lib/auth';
+  import { productName, serverName } from '../../lib/config';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { formatFullTime, formatTime } from '../../lib/format';
-  import { ApiError, errorMessage } from '../../lib/http';
+  import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
   import { pollWhileVisible } from '../../lib/poll';
   import {
     diagnosticKindLabel,
@@ -26,7 +28,8 @@
     type ITicket,
     type TicketStatus,
   } from './api';
-  import { feedbackNav } from './nav';
+  import { queryParam } from '../../lib/router.svelte';
+  import { feedbackNav, parseServer } from './nav';
 
   let { id }: { id: string } = $props();
 
@@ -49,6 +52,8 @@
   let nextBefore = $state<number | null>(null);
   /** 首次加载失败的原因 */
   let loadError = $state<string | null>(null);
+  /** 首次加载时广州的登录不可用：显示登录按钮 */
+  let needsSignIn = $state(false);
   /** 加载更早消息、修改状态失败的提示 */
   let noticeError = $state<string | null>(null);
   let isLoadingOlder = $state(false);
@@ -64,6 +69,8 @@
   /** 后台刷新是否进行中，避免重叠 */
   let isRefreshing = false;
 
+  /** 对话所在的服务器 */
+  const server = $derived(parseServer(queryParam('server')));
   const backHref = feedbackNav.listHref;
   const latestTicket = $derived(conversation?.tickets.at(-1) ?? null);
   const content = $derived(draft.trim());
@@ -134,14 +141,16 @@
   /** 首次加载：对话详情与最新一页消息 */
   async function loadInitial(): Promise<void> {
     loadError = null;
+    needsSignIn = false;
     try {
-      const [detail, page] = await Promise.all([getConversation(id), listMessages(id)]);
+      const [detail, page] = await Promise.all([getConversation(server, id), listMessages(server, id)]);
       conversation = detail;
       messages = [...page.messages].reverse();
       nextBefore = page.nextBefore;
       await scrollToBottom();
     } catch (error) {
       loadError = errorMessage(error);
+      needsSignIn = server !== 'us' && isUnauthorized(error);
     }
   }
 
@@ -153,7 +162,7 @@
     isRefreshing = true;
     try {
       const shouldStick = isNearBottom();
-      const [detail, page] = await Promise.all([getConversation(id), listMessages(id)]);
+      const [detail, page] = await Promise.all([getConversation(server, id), listMessages(server, id)]);
       conversation = detail;
       const lastSeq = messages.at(-1)?.seq ?? 0;
       const newer = page.messages.filter((message) => message.seq > lastSeq).reverse();
@@ -187,7 +196,7 @@
     noticeError = null;
     const distanceFromBottom = element.scrollHeight - element.scrollTop;
     try {
-      const page = await listMessages(id, nextBefore);
+      const page = await listMessages(server, id, nextBefore);
       const firstSeq = messages[0]?.seq ?? Number.POSITIVE_INFINITY;
       const older = page.messages.filter((message) => message.seq < firstSeq).reverse();
       messages = [...older, ...messages];
@@ -222,7 +231,7 @@
     isUpdatingStatus = true;
     noticeError = null;
     try {
-      const updated = await updateTicketStatus(ticket.id, status);
+      const updated = await updateTicketStatus(server, ticket.id, status);
       conversation.tickets = conversation.tickets.map((item) => (item.id === updated.id ? updated : item));
       refreshBadges();
     } catch (error) {
@@ -249,7 +258,7 @@
     isSending = true;
     sendError = null;
     try {
-      const message = await sendReply(id, reply.id, reply.content);
+      const message = await sendReply(server, id, reply.id, reply.content);
       pendingReply = null;
       draft = '';
       appendMessage(message);
@@ -299,6 +308,9 @@
     <a class="back muted" href={backHref}>← 反馈列表</a>
     {#if conversation !== null}
       <div class="who">
+        {#if server !== 'us'}
+          <span class="tag">{serverName(server)}</span>
+        {/if}
         <span class="tag">{productName(conversation.product)}</span>
         <button class="user mono" type="button" title="复制 Logto 用户 ID" onclick={() => void copyUserId()}>
           {isCopied ? '已复制' : conversation.userId}
@@ -332,7 +344,13 @@
     {#if loadError !== null}
       <div class="empty">
         <p class="error-banner">{loadError}</p>
-        <button class="btn retry" type="button" onclick={() => void loadInitial()}>重试</button>
+        {#if needsSignIn}
+          <button class="btn btn-primary retry" type="button" onclick={() => void signIn(server)}>
+            登录{serverName(server)}
+          </button>
+        {:else}
+          <button class="btn retry" type="button" onclick={() => void loadInitial()}>重试</button>
+        {/if}
       </div>
     {:else if conversation === null}
       <p class="empty">加载中…</p>

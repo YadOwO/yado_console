@@ -1,43 +1,100 @@
 /**
  * 登录：以单页应用接入芽豆统一登录（Logto）。
  *
+ * 美国、广州两套服务器各有一个 Logto，各登录各的：美国是管理端的主登录，进管理端就要登；
+ * 广州只在意见反馈切到广州时才需要，另外登录一次。
  * token 由 Logto SDK 存在 localStorage，过期前自动用 refresh token 续期。
  * 这里只负责「是谁」，「是不是管理员」由各后端的管理接口判断。
  */
-import LogtoClient from '@logto/browser';
+import LogtoClient, {
+  BaseClient,
+  BrowserStorage,
+  generateCodeChallenge,
+  generateCodeVerifier,
+  generateState,
+} from '@logto/browser';
 
-import { HUB_RESOURCE, IS_AUTH_DEV_BYPASS, LOGTO_APP_ID, LOGTO_ENDPOINT } from './config';
+import { HUB_RESOURCE, IS_AUTH_DEV_BYPASS, LOGTO_APP_ID, SERVERS, type ServerId } from './config';
 
-/** 登录回调路径；与 Logto 后台登记的 Redirect URI 一致 */
+/** 登录回调路径；与 Logto 后台登记的 Redirect URI 一致，两套服务器共用 */
 export const CALLBACK_PATH = '/callback';
 
 /** 登录前所在页面的存储键，登录回来后跳回去 */
 const RETURN_PATH_KEY = 'yado.console.returnPath';
 
-/** Logto 客户端；以后接入其他后端时，把它的 API 资源加进 resources */
-const client = new LogtoClient({
-  endpoint: LOGTO_ENDPOINT,
-  appId: LOGTO_APP_ID,
-  resources: [HUB_RESOURCE],
-});
+/** 正在登录哪套服务器的存储键：两套共用一个回调地址，回来时靠它认出该交给哪个客户端 */
+const SIGN_IN_SERVER_KEY = 'yado.console.signInServer';
 
-/** 是否已登录 */
-export async function isAuthenticated(): Promise<boolean> {
+/** 先退了广州、回到首页后还要接着退美国时写下的标记 */
+const PENDING_SIGN_OUT_KEY = 'yado.console.pendingSignOut';
+
+/** 一套服务器的 Logto 配置；以后接入其他后端时，把它的 API 资源加进 resources */
+function logtoConfig(id: ServerId): { endpoint: string; appId: string; resources: string[] } {
+  const server = SERVERS.find((item) => item.id === id) ?? SERVERS[0];
+  return { endpoint: server.logtoEndpoint, appId: LOGTO_APP_ID, resources: [HUB_RESOURCE] };
+}
+
+/**
+ * 两套服务器的 Logto 客户端。
+ *
+ * SDK 按 App ID 在 localStorage 里存 token，两套的 App ID 相同，直接建两个客户端会互相覆盖。
+ * 美国沿用 SDK 默认的存储名（已登录的不用重登），广州换一个带 :cn 的存储名。
+ */
+const clients: Record<ServerId, BaseClient> = {
+  us: new LogtoClient(logtoConfig('us')),
+  cn: new BaseClient(logtoConfig('cn'), {
+    navigate: (url) => window.location.assign(url),
+    storage: new BrowserStorage(`${LOGTO_APP_ID}:cn`),
+    generateCodeChallenge,
+    generateCodeVerifier,
+    generateState,
+  }),
+};
+
+/** 读会话存储；无痕模式等场景存储不可用时返回 null */
+function readSession(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** 写会话存储；value 为 null 时删除。存储不可用时忽略 */
+function writeSession(key: string, value: string | null): void {
+  try {
+    if (value === null) {
+      sessionStorage.removeItem(key);
+    } else {
+      sessionStorage.setItem(key, value);
+    }
+  } catch {
+    // 存储不可用时，登录后回首页、退出时只退当前这套即可
+  }
+}
+
+/**
+ * 是否已登录。
+ *
+ * @param server 哪套服务器，默认美国
+ */
+export async function isAuthenticated(server: ServerId = 'us'): Promise<boolean> {
   if (IS_AUTH_DEV_BYPASS) {
     return true;
   }
-  return client.isAuthenticated();
+  return clients[server].isAuthenticated();
 }
 
-/** 跳转到统一登录页，记下当前页面以便登录后返回 */
-export async function signIn(): Promise<void> {
+/**
+ * 跳转到统一登录页，记下当前页面以便登录后返回。
+ *
+ * @param server 登录哪套服务器，默认美国
+ */
+export async function signIn(server: ServerId = 'us'): Promise<void> {
   const path = location.pathname + location.search;
-  try {
-    sessionStorage.setItem(RETURN_PATH_KEY, path === CALLBACK_PATH ? '/' : path);
-  } catch {
-    // 无痕模式等场景存储不可用时，登录后回首页即可
-  }
-  await client.signIn(location.origin + CALLBACK_PATH);
+  writeSession(RETURN_PATH_KEY, path === CALLBACK_PATH ? '/' : path);
+  writeSession(SIGN_IN_SERVER_KEY, server);
+  await clients[server].signIn(location.origin + CALLBACK_PATH);
 }
 
 /**
@@ -46,44 +103,65 @@ export async function signIn(): Promise<void> {
  * @returns 登录前所在的站内路径
  */
 export async function handleSignInCallback(): Promise<string> {
-  await client.handleSignInCallback(location.href);
-  let path = '/';
-  try {
-    path = sessionStorage.getItem(RETURN_PATH_KEY) ?? '/';
-    sessionStorage.removeItem(RETURN_PATH_KEY);
-  } catch {
-    // 存储不可用时回首页
-  }
+  const server: ServerId = readSession(SIGN_IN_SERVER_KEY) === 'cn' ? 'cn' : 'us';
+  writeSession(SIGN_IN_SERVER_KEY, null);
+  await clients[server].handleSignInCallback(location.href);
+  const path = readSession(RETURN_PATH_KEY) ?? '/';
+  writeSession(RETURN_PATH_KEY, null);
   // 只接受站内路径，避免被构造成跳去外站
   return path.startsWith('/') && !path.startsWith('//') ? path : '/';
 }
 
-/** 退出登录：清掉本地 token 并结束 Logto 会话，回到首页 */
+/**
+ * 退出登录：两套都退，清掉本地 token 并结束 Logto 会话，回到首页。
+ *
+ * 结束会话要整页跳到 Logto，一次只能退一套：登过广州时先退广州，回到首页后由 continuePendingSignOut 接着退美国。
+ */
 export async function signOut(): Promise<void> {
   if (IS_AUTH_DEV_BYPASS) {
     location.assign('/');
     return;
   }
-  await client.signOut(location.origin + '/');
+  if (await clients.cn.isAuthenticated()) {
+    writeSession(PENDING_SIGN_OUT_KEY, 'us');
+    await clients.cn.signOut(location.origin + '/');
+    return;
+  }
+  await clients.us.signOut(location.origin + '/');
+}
+
+/**
+ * 退完广州回到首页时接着退美国；启动时先调用它。
+ *
+ * @returns 是否已经跳去退美国（是的话页面马上会离开，不用再往下启动）
+ */
+export async function continuePendingSignOut(): Promise<boolean> {
+  if (IS_AUTH_DEV_BYPASS || readSession(PENDING_SIGN_OUT_KEY) !== 'us') {
+    return false;
+  }
+  writeSession(PENDING_SIGN_OUT_KEY, null);
+  await clients.us.signOut(location.origin + '/');
+  return true;
 }
 
 /**
  * 取调用某个后端用的 access token；SDK 有缓存，快过期时才续期。
  *
+ * @param server 后端在哪套服务器
  * @param resource 后端在 Logto 中的 API 资源标识
  */
-export async function getAccessToken(resource: string): Promise<string> {
+export async function getAccessToken(server: ServerId, resource: string): Promise<string> {
   if (IS_AUTH_DEV_BYPASS) {
     return 'dev';
   }
-  return client.getAccessToken(resource);
+  return clients[server].getAccessToken(resource);
 }
 
-/** 当前账号的显示名：用户名，其次昵称，最后是 Logto 用户 ID */
+/** 当前账号（美国那套）的显示名：用户名，其次昵称，最后是 Logto 用户 ID */
 export async function getDisplayName(): Promise<string> {
   if (IS_AUTH_DEV_BYPASS) {
     return 'dev-user';
   }
-  const claims = await client.getIdTokenClaims();
+  const claims = await clients.us.getIdTokenClaims();
   return claims.username ?? claims.name ?? claims.sub;
 }

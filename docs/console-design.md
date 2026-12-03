@@ -6,6 +6,10 @@
 - **纯静态单页应用**：由服务器上已有的 nginx 直接提供文件，不新增后端服务和容器，不占服务器内存。
 - 管理端自己不存数据。每个功能直接调用对应后端的管理接口，例如意见反馈调 yado_hub `/v1/admin/feedback/*`。
 - 用芽豆统一登录（Logto）登录。管理员资格由各后端判断，目前是 yado_hub 的 `ADMIN_USER_IDS`。
+- 线上有美国、广州两套服务器（中国大陆的账号在广州），各有一套 Logto 和 yado_hub，数据互不相通。管理端以美国为主：
+  进管理端登录美国，Agent 只看美国；意见反馈页顶上可以切到广州（地址栏 `?server=cn`），第一次切过去要用广州的管理员账号再登录一次。
+  两套的「芽豆管理端」应用 App ID 相同，SDK 按 App ID 存 token，所以广州的客户端换了带 `:cn` 的存储名（见 `lib/auth.ts`）。
+  退出时两套都退：先退广州，回到首页再接着退美国。侧栏的待处理数是两套加起来的。
 
 ## 为什么不用现成的管理平台
 
@@ -87,7 +91,8 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 总览数据 | `agents/overview-store.svelte.ts` | 各页面共用的一份总览，带实例名、流程名的对照表 |
 | 定时刷新 | `lib/poll.ts` | 页面可见时定时做一件事，切回页面时补一次 |
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
-| 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges` | 数据变了之后顺手刷新侧栏的数字 |
+| 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷） |
+| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS` | 美国、广州的 Logto 和 yado_hub 地址；要按服务器发请求的功能用 `HUBS[server]` |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
 

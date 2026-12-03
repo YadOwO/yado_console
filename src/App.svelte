@@ -3,11 +3,19 @@
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
+   * 登录和管理员校验只看美国；意见反馈页可以切到广州，侧栏的待处理数是两套加起来的。
    */
   import { onMount, untrack } from 'svelte';
 
-  import { adminStatus, refreshAdminStatus, refreshBadges } from './lib/admin-status.svelte';
-  import { getDisplayName, handleSignInCallback, isAuthenticated, signIn, signOut } from './lib/auth';
+  import { adminStatus, refreshAdminStatus, refreshBadges, refreshCnPendingCount } from './lib/admin-status.svelte';
+  import {
+    continuePendingSignOut,
+    getDisplayName,
+    handleSignInCallback,
+    isAuthenticated,
+    signIn,
+    signOut,
+  } from './lib/auth';
   import { IS_AUTH_DEV_BYPASS, LOGTO_APP_ID } from './lib/config';
   import { errorMessage, isUnauthorized } from './lib/http';
   import { pollWhileVisible } from './lib/poll';
@@ -40,7 +48,8 @@
   const STATUS_REFRESH_INTERVAL_MS = 60_000;
 
   const route = $derived(matchRoute(current.path));
-  const pendingCount = $derived(adminStatus.value?.pendingTicketCount ?? 0);
+  /** 美国和广州加起来的待处理反馈单数；没登录广州时只算美国 */
+  const pendingCount = $derived((adminStatus.value?.pendingTicketCount ?? 0) + (adminStatus.cnPendingTicketCount ?? 0));
   const agentInboxCount = $derived(adminStatus.value?.agentInboxCount ?? 0);
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */
@@ -54,6 +63,10 @@
       return;
     }
     try {
+      // 退出时先退了广州，回到首页后接着退美国
+      if (await continuePendingSignOut()) {
+        return;
+      }
       if (matchRoute(location.pathname).name === 'callback') {
         navigate(await handleSignInCallback(), { replace: true });
       }
@@ -62,6 +75,7 @@
         return;
       }
       const status = await refreshAdminStatus();
+      void refreshCnPendingCount();
       displayName = await getDisplayName();
       phase = status.isAdmin ? { kind: 'ready' } : { kind: 'forbidden' };
     } catch (error) {

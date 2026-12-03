@@ -1,19 +1,44 @@
 /**
  * 管理入口状态的共享副本：侧栏的待处理角标读它，列表页和对话页在数据变化后刷新它。
+ *
+ * 美国的状态决定能不能进管理端；广州只在登录过广州后查它的待处理反馈单数，查不到不影响使用。
  */
+import { isAuthenticated } from './auth';
 import { fetchAdminStatus, type IAdminStatus } from './hub';
 
-/** 最近一次查到的状态；启动前为 null */
-export const adminStatus = $state<{ value: IAdminStatus | null }>({ value: null });
+/**
+ * 最近一次查到的状态。
+ * - value：美国的管理入口状态；启动前为 null；
+ * - cnPendingTicketCount：广州的待处理反馈单数；没登录广州、不是广州的管理员或查询失败时为 null。
+ */
+export const adminStatus = $state<{ value: IAdminStatus | null; cnPendingTicketCount: number | null }>({
+  value: null,
+  cnPendingTicketCount: null,
+});
 
-/** 重新查询并更新共享状态 */
+/** 重新查询美国的状态并更新共享状态 */
 export async function refreshAdminStatus(): Promise<IAdminStatus> {
   const status = await fetchAdminStatus();
   adminStatus.value = status;
   return status;
 }
 
-/** 数据变了之后顺手刷新侧栏角标；失败不用管，角标下次还会刷 */
+/** 重新查询广州的待处理反馈单数；没登录广州时不发请求，失败时清空，不抛错 */
+export async function refreshCnPendingCount(): Promise<void> {
+  try {
+    if (!(await isAuthenticated('cn'))) {
+      adminStatus.cnPendingTicketCount = null;
+      return;
+    }
+    const status = await fetchAdminStatus('cn');
+    adminStatus.cnPendingTicketCount = status.isAdmin ? status.pendingTicketCount : null;
+  } catch {
+    adminStatus.cnPendingTicketCount = null;
+  }
+}
+
+/** 数据变了之后顺手刷新侧栏角标（两套服务器都刷）；失败不用管，角标下次还会刷 */
 export function refreshBadges(): void {
   refreshAdminStatus().catch(() => undefined);
+  void refreshCnPendingCount();
 }

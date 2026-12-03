@@ -1,13 +1,20 @@
 /**
  * yado_hub（芽豆公共服务）的连接信息与管理入口接口。
  *
- * 各功能的管理接口写在 modules/<功能>/api.ts 里，都经这里的 HUB 发请求。
+ * 美国、广州各有一个 yado_hub，数据互不相通。各功能的管理接口写在 modules/<功能>/api.ts 里：
+ * 意见反馈按所选服务器经 HUBS 发请求，Agent 只在美国，经 HUB 发请求。
  */
-import { HUB_API, HUB_RESOURCE } from './config';
+import { CN_HUB_API, HUB_API, HUB_RESOURCE, type ServerId } from './config';
 import { request, type IBackend } from './http';
 
-/** yado_hub 后端 */
-export const HUB: IBackend = { baseUrl: HUB_API, resource: HUB_RESOURCE };
+/** 两套服务器的 yado_hub；广州的 API 资源标识是从美国复制过去的，和美国相同 */
+export const HUBS: Record<ServerId, IBackend> = {
+  us: { server: 'us', baseUrl: HUB_API, resource: HUB_RESOURCE },
+  cn: { server: 'cn', baseUrl: CN_HUB_API, resource: HUB_RESOURCE },
+};
+
+/** 美国的 yado_hub：管理端的主后端，Agent 等只在美国的功能用它 */
+export const HUB: IBackend = HUBS.us;
 
 /** 管理入口状态 */
 export interface IAdminStatus {
@@ -21,7 +28,11 @@ export interface IAdminStatus {
   agentIdeaCount?: number | null;
 }
 
-/** 查询当前账号是否为管理员，以及待处理的反馈单数与 agent 待办数；非管理员也返回 200 */
-export function fetchAdminStatus(): Promise<IAdminStatus> {
-  return request<IAdminStatus>(HUB, '/v1/admin/status');
+/**
+ * 查询当前账号是否为管理员，以及待处理的反馈单数与 agent 待办数；非管理员也返回 200。
+ *
+ * @param server 哪套服务器，默认美国；agentd 只连美国，查广州时只用它的待处理反馈单数
+ */
+export function fetchAdminStatus(server: ServerId = 'us'): Promise<IAdminStatus> {
+  return request<IAdminStatus>(HUBS[server], '/v1/admin/status');
 }
