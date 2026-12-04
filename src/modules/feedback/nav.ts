@@ -23,3 +23,12 @@ export function conversationHref(server: ServerId, conversationId: string): stri
   const path = `/feedback/conversations/${conversationId}`;
   return server === 'us' ? path : `${path}?server=${server}`;
 }
+
+/** 对话页「返回」用的列表地址：记下的列表地址属于同一套服务器时用它，保留筛选条件，否则回到这套服务器的默认列表 */
+export function listHrefFor(server: ServerId): string {
+  const query = feedbackNav.listHref.split('?')[1] ?? '';
+  if (parseServer(new URLSearchParams(query).get('server')) === server) {
+    return feedbackNav.listHref;
+  }
+  return server === 'us' ? '/feedback' : `/feedback?server=${server}`;
+}

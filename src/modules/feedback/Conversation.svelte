@@ -29,7 +29,7 @@
     type TicketStatus,
   } from './api';
   import { queryParam } from '../../lib/router.svelte';
-  import { feedbackNav, parseServer } from './nav';
+  import { listHrefFor, parseServer } from './nav';
 
   let { id }: { id: string } = $props();
 
@@ -71,7 +71,7 @@
 
   /** 对话所在的服务器 */
   const server = $derived(parseServer(queryParam('server')));
-  const backHref = feedbackNav.listHref;
+  const backHref = $derived(listHrefFor(server));
   const latestTicket = $derived(conversation?.tickets.at(-1) ?? null);
   const content = $derived(draft.trim());
   const overflow = $derived(Math.max(content.length - MESSAGE_MAX_LENGTH, 0));

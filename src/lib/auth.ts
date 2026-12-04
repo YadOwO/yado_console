@@ -25,7 +25,11 @@ const RETURN_PATH_KEY = 'yado.console.returnPath';
 /** 正在登录哪套服务器的存储键：两套共用一个回调地址，回来时靠它认出该交给哪个客户端 */
 const SIGN_IN_SERVER_KEY = 'yado.console.signInServer';
 
-/** 先退了广州、回到首页后还要接着退美国时写下的标记 */
+/**
+ * 先退了广州、回到首页后还要接着退美国时写下的标记。
+ *
+ * 放在本地存储里，中途关掉页面或跳转失败，下次打开管理端也会接着退美国。
+ */
 const PENDING_SIGN_OUT_KEY = 'yado.console.pendingSignOut';
 
 /** 一套服务器的 Logto 配置；以后接入其他后端时，把它的 API 资源加进 resources */
@@ -51,22 +55,24 @@ const clients: Record<ServerId, BaseClient> = {
   }),
 };
 
-/** 读会话存储；无痕模式等场景存储不可用时返回 null */
-function readSession(key: string): string | null {
+/** 读会话存储或本地存储；无痕模式等场景存储不可用时返回 null */
+function readStorage(area: 'session' | 'local', key: string): string | null {
   try {
-    return sessionStorage.getItem(key);
+    const storage = area === 'local' ? localStorage : sessionStorage;
+    return storage.getItem(key);
   } catch {
     return null;
   }
 }
 
-/** 写会话存储；value 为 null 时删除。存储不可用时忽略 */
-function writeSession(key: string, value: string | null): void {
+/** 写会话存储或本地存储；value 为 null 时删除。存储不可用时忽略 */
+function writeStorage(area: 'session' | 'local', key: string, value: string | null): void {
   try {
+    const storage = area === 'local' ? localStorage : sessionStorage;
     if (value === null) {
-      sessionStorage.removeItem(key);
+      storage.removeItem(key);
     } else {
-      sessionStorage.setItem(key, value);
+      storage.setItem(key, value);
     }
   } catch {
     // 存储不可用时，登录后回首页、退出时只退当前这套即可
@@ -92,8 +98,8 @@ export async function isAuthenticated(server: ServerId = 'us'): Promise<boolean>
  */
 export async function signIn(server: ServerId = 'us'): Promise<void> {
   const path = location.pathname + location.search;
-  writeSession(RETURN_PATH_KEY, path === CALLBACK_PATH ? '/' : path);
-  writeSession(SIGN_IN_SERVER_KEY, server);
+  writeStorage('session', RETURN_PATH_KEY, path === CALLBACK_PATH ? '/' : path);
+  writeStorage('session', SIGN_IN_SERVER_KEY, server);
   await clients[server].signIn(location.origin + CALLBACK_PATH);
 }
 
@@ -103,11 +109,11 @@ export async function signIn(server: ServerId = 'us'): Promise<void> {
  * @returns 登录前所在的站内路径
  */
 export async function handleSignInCallback(): Promise<string> {
-  const server: ServerId = readSession(SIGN_IN_SERVER_KEY) === 'cn' ? 'cn' : 'us';
-  writeSession(SIGN_IN_SERVER_KEY, null);
+  const server: ServerId = readStorage('session', SIGN_IN_SERVER_KEY) === 'cn' ? 'cn' : 'us';
+  writeStorage('session', SIGN_IN_SERVER_KEY, null);
   await clients[server].handleSignInCallback(location.href);
-  const path = readSession(RETURN_PATH_KEY) ?? '/';
-  writeSession(RETURN_PATH_KEY, null);
+  const path = readStorage('session', RETURN_PATH_KEY) ?? '/';
+  writeStorage('session', RETURN_PATH_KEY, null);
   // 只接受站内路径，避免被构造成跳去外站
   return path.startsWith('/') && !path.startsWith('//') ? path : '/';
 }
@@ -115,7 +121,8 @@ export async function handleSignInCallback(): Promise<string> {
 /**
  * 退出登录：两套都退，清掉本地 token 并结束 Logto 会话，回到首页。
  *
- * 结束会话要整页跳到 Logto，一次只能退一套：登过广州时先退广州，回到首页后由 continuePendingSignOut 接着退美国。
+ * 结束会话要整页跳到 Logto，一次只能退一套：登过广州时先退广州，回到首页后由 continuePendingSignOut 接着退美国；
+ * 「还要退美国」的标记放在本地存储，中途关掉页面或跳转失败，下次启动也会补退。
  */
 export async function signOut(): Promise<void> {
   if (IS_AUTH_DEV_BYPASS) {
@@ -123,7 +130,7 @@ export async function signOut(): Promise<void> {
     return;
   }
   if (await clients.cn.isAuthenticated()) {
-    writeSession(PENDING_SIGN_OUT_KEY, 'us');
+    writeStorage('local', PENDING_SIGN_OUT_KEY, 'us');
     await clients.cn.signOut(location.origin + '/');
     return;
   }
@@ -136,10 +143,10 @@ export async function signOut(): Promise<void> {
  * @returns 是否已经跳去退美国（是的话页面马上会离开，不用再往下启动）
  */
 export async function continuePendingSignOut(): Promise<boolean> {
-  if (IS_AUTH_DEV_BYPASS || readSession(PENDING_SIGN_OUT_KEY) !== 'us') {
+  if (IS_AUTH_DEV_BYPASS || readStorage('local', PENDING_SIGN_OUT_KEY) !== 'us') {
     return false;
   }
-  writeSession(PENDING_SIGN_OUT_KEY, null);
+  writeStorage('local', PENDING_SIGN_OUT_KEY, null);
   await clients.us.signOut(location.origin + '/');
   return true;
 }
