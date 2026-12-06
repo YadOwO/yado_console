@@ -31,8 +31,8 @@ export const CN_HUB_API: string = import.meta.env.VITE_CN_HUB_API ?? 'https://cn
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
 export const SERVERS = [
-  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT, hubApi: HUB_API },
-  { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT, hubApi: CN_HUB_API },
+  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT },
+  { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT },
 ] as const;
 
 /** 服务器代号：us 美国，cn 广州 */

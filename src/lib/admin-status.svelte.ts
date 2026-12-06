@@ -4,6 +4,7 @@
  * 美国的状态决定能不能进管理端；广州只在登录过广州后查它的待处理反馈单数，查不到不影响使用。
  */
 import { isAuthenticated } from './auth';
+import type { ServerId } from './config';
 import { fetchAdminStatus, type IAdminStatus } from './hub';
 
 /**
@@ -15,6 +16,11 @@ export const adminStatus = $state<{ value: IAdminStatus | null; cnPendingTicketC
   value: null,
   cnPendingTicketCount: null,
 });
+
+/** 某套服务器的待处理反馈单数；美国还没查到、广州没登录或查不到时为 null */
+export function pendingCountOf(server: ServerId): number | null {
+  return server === 'us' ? (adminStatus.value?.pendingTicketCount ?? null) : adminStatus.cnPendingTicketCount;
+}
 
 /** 重新查询美国的状态并更新共享状态 */
 export async function refreshAdminStatus(): Promise<IAdminStatus> {

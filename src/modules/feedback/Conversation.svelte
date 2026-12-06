@@ -356,7 +356,7 @@
       <p class="empty">加载中…</p>
     {:else}
       {#if nextBefore !== null}
-        <div class="older">
+        <div class="more">
           <button class="btn" type="button" disabled={isLoadingOlder} onclick={() => void loadOlder()}>
             {isLoadingOlder ? '加载中…' : '加载更早的消息'}
           </button>
@@ -496,11 +496,6 @@
 
   .retry {
     margin-top: 12px;
-  }
-
-  .older {
-    display: flex;
-    justify-content: center;
   }
 
   .divider {

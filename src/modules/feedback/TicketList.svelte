@@ -7,7 +7,7 @@
    */
   import { onMount, untrack } from 'svelte';
 
-  import { adminStatus, refreshBadges } from '../../lib/admin-status.svelte';
+  import { pendingCountOf, refreshBadges } from '../../lib/admin-status.svelte';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import {
     isProductCode,
@@ -56,11 +56,6 @@
   /** 地址栏里的产品，未接入的代号按「全部」处理 */
   function parseProduct(value: string | null): ProductCode | 'all' {
     return isProductCode(value) ? value : 'all';
-  }
-
-  /** 侧栏角标同一份数据里的待处理数；广州没登录或查不到时为 null */
-  function pendingCountOf(id: ServerId): number | null {
-    return id === 'us' ? (adminStatus.value?.pendingTicketCount ?? null) : adminStatus.cnPendingTicketCount;
   }
 
   /** 修改筛选条件，写回地址栏；服务器选美国时不写，和以前的地址一致 */

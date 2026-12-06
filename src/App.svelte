@@ -7,7 +7,13 @@
    */
   import { onMount, untrack } from 'svelte';
 
-  import { adminStatus, refreshAdminStatus, refreshBadges, refreshCnPendingCount } from './lib/admin-status.svelte';
+  import {
+    adminStatus,
+    pendingCountOf,
+    refreshAdminStatus,
+    refreshBadges,
+    refreshCnPendingCount,
+  } from './lib/admin-status.svelte';
   import {
     continuePendingSignOut,
     getDisplayName,
@@ -49,7 +55,7 @@
 
   const route = $derived(matchRoute(current.path));
   /** 美国和广州加起来的待处理反馈单数；没登录广州时只算美国 */
-  const pendingCount = $derived((adminStatus.value?.pendingTicketCount ?? 0) + (adminStatus.cnPendingTicketCount ?? 0));
+  const pendingCount = $derived((pendingCountOf('us') ?? 0) + (pendingCountOf('cn') ?? 0));
   const agentInboxCount = $derived(adminStatus.value?.agentInboxCount ?? 0);
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */

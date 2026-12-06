@@ -91,8 +91,8 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 总览数据 | `agents/overview-store.svelte.ts` | 各页面共用的一份总览，带实例名、流程名的对照表 |
 | 定时刷新 | `lib/poll.ts` | 页面可见时定时做一件事，切回页面时补一次 |
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
-| 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷） |
-| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS` | 美国、广州的 Logto 和 yado_hub 地址；要按服务器发请求的功能用 `HUBS[server]` |
+| 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
+| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS` 放 yado_hub 地址；要按服务器发请求的功能用 `HUBS[server]` |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
 
