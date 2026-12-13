@@ -16,6 +16,19 @@ function isSameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+/** 解析后端返回的 ISO 8601 时间，无法解析时返回 null，由调用方原样显示 */
+function parseIso(iso: string): Date | null {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** 是否是 now 在本地时区的前一天 */
+function isYesterday(date: Date, now: Date): boolean {
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  return isSameDay(date, yesterday);
+}
+
 /**
  * 紧凑的时间：今天只显示时刻，昨天显示「昨天 时刻」，今年显示月日与时刻，更早只显示日期。
  *
@@ -23,16 +36,14 @@ function isSameDay(a: Date, b: Date): boolean {
  * @param now 当前时间，测试时可传入
  */
 export function formatTime(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
+  const date = parseIso(iso);
+  if (date === null) {
     return iso;
   }
   if (isSameDay(date, now)) {
     return TIME.format(date);
   }
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (isSameDay(date, yesterday)) {
+  if (isYesterday(date, now)) {
     return `昨天 ${TIME.format(date)}`;
   }
   if (date.getFullYear() === now.getFullYear()) {
@@ -48,16 +59,14 @@ export function formatTime(iso: string, now: Date = new Date()): string {
  * @param now 当前时间，测试时可传入
  */
 export function formatDate(iso: string, now: Date = new Date()): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
+  const date = parseIso(iso);
+  if (date === null) {
     return iso;
   }
   if (isSameDay(date, now)) {
     return '今天';
   }
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (isSameDay(date, yesterday)) {
+  if (isYesterday(date, now)) {
     return '昨天';
   }
   return date.getFullYear() === now.getFullYear() ? MONTH_DAY.format(date) : FULL_DATE.format(date);
@@ -65,6 +74,6 @@ export function formatDate(iso: string, now: Date = new Date()): string {
 
 /** 完整时间，用于悬停提示，如 2026/10/30 14:32:05 */
 export function formatFullTime(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString('zh-CN', { hour12: false });
+  const date = parseIso(iso);
+  return date === null ? iso : date.toLocaleString('zh-CN', { hour12: false });
 }
