@@ -97,6 +97,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]` |
 | yado_ai 的错误说明 | `lib/ai.ts` 的 `describeAiError` | 不在某台 yado_ai 管理员名单里时说清楚改哪台，其他错误用后端的提示 |
 | 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
+| 读本地文件 | `lib/file.ts` 的 `readAsDataUrl` | 把选的文件读成 data: 地址（上传图标、换测试图片） |
 | 登录另一套 | `app.css` 的 `.empty.sign-in` | 没登录广州（或登录时还没申请这个后端）时，一句说明加一个「登录广州」按钮 |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
@@ -123,14 +124,23 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 ## 第四个功能：AI 模型
 
-广州（中国大陆）的 yado_ai 用阿里云百炼，这一页可以换它用哪个模型，几秒内生效，不用重启。数据在 yado_ai，
-管理端调 yado_ai `/v1/admin/ai/model`（GET 看、PUT 换，`modules/ai-model/api.ts`）。
+各 App 的 AI 分几档（`standard` 普通、`precise` 精准，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能在这一页改。
+数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版。
 
-- 默认打开广州，`?server=us` 看美国。美国用 OpenRouter，模型写在 yado_ai 代码里，只显示在用哪个，不能换。
-- 大字显示在用的模型，下面标来源：「console 设置」管理端设的，「服务器配置」服务器 .env 的 `AI_MAINLAND_MODEL`，「代码默认」。
-- 换模型：输入框既能搜下面百炼托管的模型列表，也能直接填列表里没有的 ID（小写字母、数字、点和横线，不能有 `/`）。
-  点「切换」后 yado_ai 先试一次调用工具和看图（1～5 秒），通过才保存；没通过（422）把原因显示出来，模型不变。
-- 管理端设过的可以「恢复默认」：清掉设置，回到服务器配置或代码默认的模型，点之前确认一次。
+- 默认打开广州，`?server=us` 看美国。页头写着这台用哪家：广州（`region` 为 mainland）是阿里云百炼，只能用通义千问；美国（global）是 OpenRouter。
+- 「测试用的内容」各档共用：文字测试的话、图片测试的话和一张图（默认值由 yado_ai 给，可以换成 4 MB 以内的 PNG、JPEG、WebP），
+  在页面上改了一直有效，美国、广州分开记。
+- 「能写哪些字段」：yado_ai 给的说明，一行一句；能用的模型列表收起来，可以筛选，点一下复制模型 ID。
+- 每档一张卡片（`TierCard.svelte`）：标来源（「console 里设置的」带发布时间和发布人，或「代码默认」），编辑框预填现在在用的 JSON，
+  写错了马上在下面提示，不发请求。按钮：
+  - 「填入代码默认」：把这一档代码里的默认配置放进编辑框；
+  - 「测试」：拿编辑框里这一份文字、图片各调一次模型，逐项显示通过没有、模型、工具参数、回复、原因、耗时、tokens 和花费（美国才有）；
+    JSON 不对时（422 `MODEL_CONFIG_INVALID`）显示 yado_ai 给的原因；
+  - 「发布到线上」：最近一次测试通过、编辑框和测试时一样（去掉空白比较）、还没过 `passedUntil`（10 分钟）才能点，点之前确认一次；
+    yado_ai 也会再查一遍，没测试、过期或改过返回 409 `MODEL_CONFIG_NOT_TESTED`；
+  - 「退回上一版」：有 `previous` 才能点，先展开看退回成哪份 JSON（是代码默认的会写明），确定后直接退回，不用测试。
+- 发布、退回后页面换成接口返回的数据，这一档的编辑框回到新的配置，卡片上显示一句提示；别的档没变的编辑框不动。
+  「刷新」也一样，只有配置变了的那档编辑框会被换掉。
 
 ## 以后
 

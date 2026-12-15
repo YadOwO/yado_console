@@ -3,6 +3,7 @@
  *
  * 不是方形的（横长的 logo）按原比例缩进去、四周补白，不裁掉字；PNG 超过大小时改成白底 JPEG。
  */
+import { readAsDataUrl } from '../../lib/file';
 
 /** 画出来的边长 */
 const ICON_PX = 256;
@@ -15,16 +16,6 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 /** 服务端收的 base64 最长多少个字符（256 KB 的 4/3） */
 const MAX_BASE64_LENGTH = Math.ceil((256 * 1024) / 3) * 4;
-
-/** 读成 data: 地址 */
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('读不了这个文件'));
-    reader.readAsDataURL(file);
-  });
-}
 
 /** 加载成图片 */
 function loadImage(src: string): Promise<HTMLImageElement> {

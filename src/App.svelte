@@ -33,7 +33,7 @@
   import AgentOverview from './modules/agents/Overview.svelte';
   import AgentRunDetail from './modules/agents/RunDetail.svelte';
   import AgentRunList from './modules/agents/RunList.svelte';
-  import ModelSwitch from './modules/ai-model/ModelSwitch.svelte';
+  import TierSettings from './modules/ai-model/TierSettings.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
   import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
@@ -187,7 +187,7 @@
       {:else if route.name === 'subscriptionIcons'}
         <IconLibrary />
       {:else if route.name === 'aiModel'}
-        <ModelSwitch />
+        <TierSettings />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}

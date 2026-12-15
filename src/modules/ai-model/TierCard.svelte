@@ -1,0 +1,342 @@
+<script lang="ts">
+  /**
+   * 一档 AI 的设置卡片：在编辑框里改 JSON，测试通过后发布，或者退回上一版。
+   *
+   * 发布只在最近一次测试通过、编辑框和测试时的一样、还没过 passedUntil（10 分钟）时能点；以 yado_ai 为准，前端只是提前拦住。
+   * 发布、退回成功后页面换成接口返回的数据，这张卡片随之重建，编辑框回到新的配置。
+   */
+  import { untrack } from 'svelte';
+
+  import { describeAiError } from '../../lib/ai';
+  import { serverName, type ServerId } from '../../lib/config';
+  import { formatFullTime, formatTime } from '../../lib/format';
+  import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
+  import {
+    publishTier,
+    revertTier,
+    testTier,
+    tierLabel,
+    type IProbe,
+    type IProbeResult,
+    type ITestResult,
+    type ITier,
+    type ITierSettings,
+  } from './api';
+
+  interface IProps {
+    /** 哪套服务器 */
+    server: ServerId;
+    tier: ITier;
+    /** 测试用的内容 */
+    probe: IProbe;
+    /** 测试内容哪里没填好；为 null 时可以测试 */
+    probeProblem: string | null;
+    /** 这一档刚发布或退回后的一句提示 */
+    notice: string | null;
+    /** 发布或退回成功：换上返回的数据，并在这一档显示提示 */
+    onUpdated: (server: ServerId, settings: ITierSettings, notice: string) => void;
+    /** 登录失效，要重新登录 */
+    onUnauthorized: () => void;
+  }
+
+  const { server, tier, probe, probeProblem, notice, onUpdated, onUnauthorized }: IProps = $props();
+
+  /** 正在做的操作；做完前按钮都不能再点 */
+  type Busy = 'test' | 'publish' | 'revert';
+
+  /** 测试项的显示名 */
+  const CAPABILITY_LABEL: Record<IProbeResult['capability'], string> = { text: '文字', vision: '图片' };
+
+  /** 编辑框里显示的 JSON：两格缩进 */
+  function formatConfig(config: unknown): string {
+    return JSON.stringify(config, null, 2);
+  }
+
+  /** 解析编辑框：能用时给出对象和去掉空白的写法（用来比较改没改过），不能用时给出原因 */
+  function parseConfig(text: string): { config: object; normalized: string } | { problem: string } {
+    if (text.trim() === '') {
+      return { problem: '编辑框空着，要写一个 JSON 对象' };
+    }
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch (error) {
+      return { problem: `JSON 格式不对：${errorMessage(error)}` };
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return { problem: '最外层要是用 { } 包起来的对象' };
+    }
+    return { config: value, normalized: JSON.stringify(value) };
+  }
+
+  /** 一项测试的耗时、tokens 和花费 */
+  function formatUsage(result: IProbeResult): string {
+    const parts = [`耗时 ${(result.durationMs / 1000).toFixed(1)} 秒`];
+    if (result.inputTokens !== null || result.outputTokens !== null) {
+      parts.push(`tokens 输入 ${result.inputTokens ?? '-'} · 输出 ${result.outputTokens ?? '-'}`);
+    }
+    if (result.costUsd !== null) {
+      parts.push(`$${Number(result.costUsd.toFixed(6))}`);
+    }
+    return parts.join(' · ');
+  }
+
+  // 编辑框按建卡片时的配置预填；配置变了页面会换一张新卡片
+  let draft = $state(untrack(() => formatConfig(tier.config)));
+  let busy = $state<Busy | null>(null);
+  let errorText = $state<string | null>(null);
+  /** 最近一次测试：测的是哪一份（去掉空白的 JSON）和结果 */
+  let lastTest = $state<{ normalized: string; result: ITestResult } | null>(null);
+  /** 「退回上一版」先展开确认，看清退回成什么 */
+  let isConfirmingRevert = $state(false);
+  /** 现在的时刻：测试结果回来时和到期时各更新一次，让「发布」按时变灰 */
+  let now = $state(Date.now());
+
+  const label = $derived(tierLabel(tier.tier));
+  const parsed = $derived(parseConfig(draft));
+  const defaultText = $derived(formatConfig(tier.defaultConfig));
+  /** 最近一次测试的就是编辑框里这一份 */
+  const isTestCurrent = $derived(lastTest !== null && 'normalized' in parsed && parsed.normalized === lastTest.normalized);
+  /** 发布截止时刻（毫秒）；没通过或没有时为 null */
+  const deadline = $derived.by(() => {
+    const until = lastTest?.result.passedUntil ?? null;
+    return until === null ? null : Date.parse(until);
+  });
+  const canPublish = $derived(isTestCurrent && lastTest?.result.isPassed === true && deadline !== null && now < deadline);
+  /** 「发布」按钮下面的说明 */
+  const publishHint = $derived.by(() => {
+    if (lastTest !== null && isTestCurrent) {
+      const until = lastTest.result.passedUntil;
+      if (!lastTest.result.isPassed) {
+        return '测试没通过，不能发布';
+      }
+      return canPublish && until !== null ? `测试通过，${formatTime(until)} 前可以发布` : '测试过了 10 分钟，要重新测试才能发布';
+    }
+    if (probeProblem !== null) {
+      return `${probeProblem}，填好才能测试`;
+    }
+    return lastTest === null ? '先测试，通过后 10 分钟内可以发布' : '改过了，要重新测试才能发布';
+  });
+
+  // 测试通过后，到了截止时刻刷新一下 now，让「发布」变灰
+  $effect(() => {
+    if (deadline === null) {
+      return;
+    }
+    const delay = deadline - Date.now();
+    if (delay <= 0) {
+      return;
+    }
+    const timer = setTimeout(() => (now = Date.now()), delay + 500);
+    return () => clearTimeout(timer);
+  });
+
+  /**
+   * 做一个操作：期间按钮都不能点，出错显示在卡片里。
+   *
+   * @param action 哪个操作
+   * @param task 要做的事
+   */
+  async function run(action: Busy, task: () => Promise<void>): Promise<void> {
+    if (busy !== null) {
+      return;
+    }
+    busy = action;
+    errorText = null;
+    try {
+      await task();
+    } catch (error) {
+      if (isUnauthorized(error)) {
+        onUnauthorized();
+      } else if (error instanceof ApiError && error.code === 'MODEL_CONFIG_INVALID') {
+        errorText = `配置不对：${error.message}`;
+      } else if (error instanceof ApiError && error.code === 'MODEL_CONFIG_NOT_TESTED') {
+        lastTest = null;
+        errorText = `要重新测试：${error.message}`;
+      } else {
+        errorText = describeAiError(error, server);
+      }
+    } finally {
+      busy = null;
+    }
+  }
+
+  /** 测试编辑框里这一份 */
+  function test(): void {
+    if (!('config' in parsed) || probeProblem !== null) {
+      return;
+    }
+    const { config, normalized } = parsed;
+    void run('test', async () => {
+      lastTest = null;
+      const result = await testTier(server, tier.tier, config, probe);
+      now = Date.now();
+      lastTest = { normalized, result };
+    });
+  }
+
+  /** 发布测试通过的这一份，先确认一次 */
+  function publish(): void {
+    if (!canPublish || !('config' in parsed)) {
+      return;
+    }
+    const { config } = parsed;
+    if (!window.confirm(`把「${label}」的这份配置发布到${serverName(server)}？发布后${serverName(server)}的 AI 就按它来。`)) {
+      return;
+    }
+    void run('publish', async () => {
+      onUpdated(server, await publishTier(server, tier.tier, config), `「${label}」已发布到${serverName(server)}`);
+    });
+  }
+
+  /** 确认后退回上一版 */
+  function revert(): void {
+    isConfirmingRevert = false;
+    void run('revert', async () => {
+      onUpdated(server, await revertTier(server, tier.tier), `「${label}」已退回上一版`);
+    });
+  }
+</script>
+
+<article class="card form" aria-label={label}>
+  <div class="section-header">
+    <div class="section-title">
+      <h2>{label}</h2>
+      {#if label !== tier.tier}<span class="mono muted">{tier.tier}</span>{/if}
+    </div>
+    <span class="pill">{tier.source === 'console' ? 'console 里设置的' : '代码默认'}</span>
+  </div>
+  {#if tier.source === 'console' && tier.updatedAt !== null}
+    <p class="muted small">
+      <time datetime={tier.updatedAt} title={formatFullTime(tier.updatedAt)}>{formatTime(tier.updatedAt)}</time>
+      发布{#if tier.updatedBy !== null}，发布人 <span class="mono">{tier.updatedBy}</span>{/if}
+    </p>
+  {/if}
+
+  {#if notice !== null}<p class="ok-banner">{notice}</p>{/if}
+
+  <textarea
+    class="mono editor"
+    aria-label="「{label}」的配置 JSON"
+    spellcheck="false"
+    autocomplete="off"
+    autocapitalize="off"
+    readonly={busy !== null}
+    bind:value={draft}
+  ></textarea>
+  {#if 'problem' in parsed}<p class="problem">{parsed.problem}</p>{/if}
+
+  {#if isConfirmingRevert && tier.previous !== null}
+    <div class="sunken">
+      <p>
+        退回成上一版（{tier.previous.source === 'default' ? '代码默认' : '之前在 console 里设置的'}），不用测试，{serverName(server)}的 AI
+        马上按它来：
+      </p>
+      <pre class="mono">{formatConfig(tier.previous.config)}</pre>
+      <div class="btn-row">
+        <button class="btn" type="button" onclick={() => (isConfirmingRevert = false)}>取消</button>
+        <button class="btn btn-primary" type="button" disabled={busy !== null} onclick={revert}>确定退回</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
+
+  <div class="btn-row">
+    <button class="btn" type="button" disabled={busy !== null || draft === defaultText} onclick={() => (draft = defaultText)}>
+      填入代码默认
+    </button>
+    <button
+      class="btn"
+      type="button"
+      disabled={busy !== null || tier.previous === null || isConfirmingRevert}
+      title={tier.previous === null ? '还没有可以退回的版本' : undefined}
+      onclick={() => (isConfirmingRevert = true)}
+    >
+      {busy === 'revert' ? '正在退回…' : '退回上一版'}
+    </button>
+    <button class="btn" type="button" disabled={busy !== null || 'problem' in parsed || probeProblem !== null} onclick={test}>
+      {busy === 'test' ? '正在测试…' : '测试'}
+    </button>
+    <button class="btn btn-primary" type="button" disabled={busy !== null || !canPublish} onclick={publish}>
+      {busy === 'publish' ? '正在发布…' : '发布到线上'}
+    </button>
+  </div>
+  <p class="muted small hint">{busy === 'test' ? '正在测试，文字、图片各调一次模型，要几秒…' : publishHint}</p>
+
+  {#if lastTest !== null}
+    <ul class="list results" aria-label="测试结果">
+      {#each lastTest.result.results as result}
+        <li>
+          <div class="inline-row">
+            <strong>{CAPABILITY_LABEL[result.capability]}</strong>
+            <span class="status" class:status-resolved={result.isPassed} class:status-danger={!result.isPassed}>
+              {result.isPassed ? '通过' : '没通过'}
+            </span>
+            <span class="mono">{result.modelId}</span>
+          </div>
+          {#if result.error !== null}<p class="problem">{result.error}</p>{/if}
+          {#if result.toolCallInput !== null}<p><span class="muted">工具参数</span> <span class="mono">{result.toolCallInput}</span></p>{/if}
+          {#if result.reply !== null}<p><span class="muted">回复</span> {result.reply}</p>{/if}
+          <p class="muted small">{formatUsage(result)}</p>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</article>
+
+<style>
+  .small {
+    font-size: 13px;
+  }
+
+  .hint {
+    text-align: right;
+  }
+
+  .editor {
+    min-height: 160px;
+    max-height: 70vh;
+    line-height: 1.5;
+  }
+
+  .problem {
+    color: var(--danger);
+    font-size: 13px;
+  }
+
+  .sunken {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+  }
+
+  pre {
+    max-height: 40vh;
+    margin: 0;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .results {
+    box-shadow: none;
+  }
+
+  .results li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 720px) {
+    .hint {
+      text-align: left;
+    }
+  }
+</style>
