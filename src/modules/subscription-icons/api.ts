@@ -2,14 +2,16 @@
  * 订阅图标库的管理接口：yado_ai `/v1/admin/yadoa/subscription-icons/*`，结构以 yado_ai 的 openapi.json 为准。
  *
  * 芽豆账本按订阅名找服务图标，找到的记进图标库给所有人用。美国、广州各有一个图标库，每个接口都要指明查哪套服务器。
- * 这里看两组：「最近新增」是自动学到、还没人看过的；「已确认」是初始名单、人工指定的和看过确认的。
+ * 这里看三组：「图标不对」是用户报过错或派了 agent 去找的；「最近新增」是自动学到、还没人看过的；
+ * 「已确认」是初始名单、人工指定的和看过确认的。图标不对时可以换成库里已有的、上传图片、让管理员 Mac 上的 agent 去找，
+ * 或停用（App 显示分类图标）、认定没错。
  */
 import { AIS } from '../../lib/ai';
 import type { ServerId } from '../../lib/config';
 import { request } from '../../lib/http';
 
-/** 两组：pending 最近新增，confirmed 已确认 */
-export type IconGroup = 'pending' | 'confirmed';
+/** 三组：reported 图标不对，pending 最近新增，confirmed 已确认 */
+export type IconGroup = 'reported' | 'pending' | 'confirmed';
 
 /** 服务的分类，与 App 的订阅分类一致 */
 export type IconCategory = 'media' | 'ai' | 'software' | 'cloud' | 'membership' | 'other';
@@ -62,12 +64,48 @@ export interface IIconAlias {
   /** 归一化后的叫法（小写，去掉了空格、符号和「会员」「Plus」这类套餐说法） */
   key: string;
   source: IconSource;
-  /** 是否等确认：自动学到且没确认过 */
+  /** 是否等确认：自动学到、还在用、没确认过 */
   isPending: boolean;
   /** 确认的时刻；没确认过为 null */
   confirmedAt: string | null;
+  /** 停用的时刻（报错人数到了或管理员停用）；还在用为 null */
+  disabledAt: string | null;
+  /** 几个不同的人报过「图标不对」 */
+  reportCount: number;
+  /** 最近一次报错的时刻 */
+  latestReportAt: string | null;
   /** 学到的时刻 */
   createdAt: string;
+}
+
+/** agent 找到的一个候选 */
+export interface IIconCandidate {
+  name: string;
+  /** App Store App ID；取自官网的为 null */
+  appStoreId: number | null;
+  storefront: string;
+  /** 官网；App Store 的为 null */
+  website: string | null;
+  /** 图标地址；官网的是 yado_ai 上的路径，用 iconSrc 补全 */
+  iconUrl: string;
+  category: IconCategory | null;
+  /** agent 的一句说明 */
+  note: string | null;
+}
+
+/** 找图标任务的状态：排队中、正在找、找到了、没找到 */
+export type IconTaskStatus = 'queued' | 'running' | 'done' | 'failed';
+
+/** 还没处理完的找图标任务 */
+export interface IIconTask {
+  id: string;
+  status: IconTaskStatus;
+  aliasKeys: string[];
+  note: string | null;
+  candidates: IIconCandidate[];
+  error: string | null;
+  createdAt: string;
+  finishedAt: string | null;
 }
 
 /** 图标库里的一个服务 */
@@ -87,10 +125,14 @@ export interface IIconService {
   category: IconCategory | null;
   /** 写进库的时刻 */
   createdAt: string;
-  /** 等确认的叫法里最近学到的时刻；已确认的服务为 null */
+  /** 等确认的叫法里最近学到的时刻；没有等确认的为 null */
   latestPendingAt: string | null;
-  /** 还在用的叫法，等确认的在前 */
+  /** 最近出事的时刻（报错、派任务、找完）；不在「图标不对」里为 null */
+  latestIssueAt: string | null;
+  /** 还在用的叫法，加上停用了但有人报过的；有人报过的在前，再是等确认的 */
   aliases: IIconAlias[];
+  /** 还没处理完的找图标任务 */
+  task: IIconTask | null;
 }
 
 /** 列表的一页 */
@@ -100,11 +142,14 @@ export interface IIconPage {
   total: number;
   /** 「最近新增」一共几个服务，不受分类和关键字影响 */
   pendingCount: number;
+  /** 「图标不对」一共几个服务，不受分类和关键字影响 */
+  reportedCount: number;
 }
 
 /** 列表筛选条件 */
 export interface IIconFilter {
-  group: IconGroup;
+  /** all：全部还有在用叫法的服务（挑服务用） */
+  group: IconGroup | 'all';
   /** 不传表示全部分类 */
   category?: IconCategoryFilter;
   /** 关键字：官方名、官网和叫法里包含它的 */
@@ -116,6 +161,9 @@ export interface IIconFilter {
 /** 一页几项 */
 export const PAGE_SIZE = 50;
 
+/** 服务端路径前缀 */
+const BASE = '/v1/admin/yadoa/subscription-icons';
+
 /**
  * 查一页服务。
  *
@@ -123,7 +171,7 @@ export const PAGE_SIZE = 50;
  * @param filter 分组与筛选条件
  */
 export function listIcons(server: ServerId, filter: IIconFilter): Promise<IIconPage> {
-  return request<IIconPage>(AIS[server], '/v1/admin/yadoa/subscription-icons/services', {
+  return request<IIconPage>(AIS[server], `${BASE}/services`, {
     query: {
       group: filter.group,
       category: filter.category,
@@ -145,10 +193,113 @@ export function listIcons(server: ServerId, filter: IIconFilter): Promise<IIconP
 export async function confirmIcon(server: ServerId, serviceId: string, aliasKeys: string[]): Promise<number> {
   const result = await request<{ confirmedCount: number }>(
     AIS[server],
-    `/v1/admin/yadoa/subscription-icons/services/${serviceId}/confirm`,
+    `${BASE}/services/${serviceId}/confirm`,
     { method: 'POST', body: { aliasKeys } },
   );
   return result.confirmedCount;
+}
+
+/** 改图标的结果 */
+interface IFixResult {
+  /** 叫法现在指向的服务 */
+  serviceId: string;
+  /** 改了几个叫法 */
+  fixedCount: number;
+}
+
+/**
+ * 把叫法改指向库里已有的服务。改过的叫法算人工指定、确认过，报错清掉。
+ *
+ * @param server 哪套服务器
+ * @param aliasKeys 要改的叫法
+ * @param serviceId 改指向的服务
+ */
+export function relinkIcon(server: ServerId, aliasKeys: string[], serviceId: string): Promise<IFixResult> {
+  return request<IFixResult>(AIS[server], `${BASE}/aliases/relink`, { method: 'POST', body: { aliasKeys, serviceId } });
+}
+
+/** 上传图标的内容 */
+export interface IIconUpload {
+  aliasKeys: string[];
+  /** 服务的官方名 */
+  name: string;
+  /** 官网；库里已有这个官网的服务时换掉它的图标 */
+  website: string;
+  category: IconCategory | null;
+  /** 图片的 data: 地址或 base64（方形 PNG/JPEG） */
+  image: string;
+}
+
+/**
+ * 上传图标，把叫法改指向它。
+ *
+ * @param server 哪套服务器
+ * @param upload 叫法、官方名、官网、分类和图片
+ */
+export function uploadIcon(server: ServerId, upload: IIconUpload): Promise<IFixResult> {
+  return request<IFixResult>(AIS[server], `${BASE}/aliases/upload`, { method: 'POST', body: upload });
+}
+
+/**
+ * 用 agent 找到的某个候选。
+ *
+ * @param server 哪套服务器
+ * @param taskId 任务 ID
+ * @param candidateIndex 第几个候选，从 0 开始
+ */
+export function applyCandidate(server: ServerId, taskId: string, candidateIndex: number): Promise<IFixResult> {
+  return request<IFixResult>(AIS[server], `${BASE}/tasks/${taskId}/apply`, { method: 'POST', body: { candidateIndex } });
+}
+
+/**
+ * 停用叫法（不要图标）：App 显示分类图标。
+ *
+ * @param server 哪套服务器
+ * @param aliasKeys 叫法
+ * @returns 停用了几个
+ */
+export async function disableAliases(server: ServerId, aliasKeys: string[]): Promise<number> {
+  const result = await request<{ count: number }>(AIS[server], `${BASE}/aliases/disable`, {
+    method: 'POST',
+    body: { aliasKeys },
+  });
+  return result.count;
+}
+
+/**
+ * 认定报错不成立（其实没错）：清掉报错、恢复使用、算确认过。
+ *
+ * @param server 哪套服务器
+ * @param aliasKeys 叫法
+ * @returns 处理了几个
+ */
+export async function dismissReports(server: ServerId, aliasKeys: string[]): Promise<number> {
+  const result = await request<{ count: number }>(AIS[server], `${BASE}/aliases/dismiss`, {
+    method: 'POST',
+    body: { aliasKeys },
+  });
+  return result.count;
+}
+
+/**
+ * 让管理员 Mac 上的 agent 去找对的图标。之前没处理完的任务会被关掉。
+ *
+ * @param server 哪套服务器
+ * @param serviceId 图标不对的服务
+ * @param aliasKeys 要改的叫法
+ * @param note 给 agent 的提示
+ */
+export async function createIconTask(
+  server: ServerId,
+  serviceId: string,
+  aliasKeys: string[],
+  note: string,
+): Promise<string> {
+  const result = await request<{ taskId: string }>(AIS[server], `${BASE}/services/${serviceId}/tasks`, {
+    method: 'POST',
+    body: { aliasKeys, note: note === '' ? undefined : note },
+  });
+  return result.taskId;
 }
 
 /**
@@ -166,7 +317,7 @@ export function iconSrc(server: ServerId, iconUrl: string): string {
  *
  * @param service 服务
  */
-export function originHref(service: IIconService): string {
+export function originHref(service: Pick<IIconService, 'appStoreId' | 'storefront' | 'website'>): string {
   if (service.appStoreId !== null) {
     return `https://apps.apple.com/${service.storefront}/app/id${service.appStoreId}`;
   }
