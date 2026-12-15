@@ -128,7 +128,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版。
 
 - 默认打开广州，`?server=us` 看美国。页头写着这台用哪家：广州（`region` 为 mainland）是阿里云百炼，只能用通义千问；美国（global）是 OpenRouter。
-- 「测试用的内容」各档共用：文字测试的话、图片测试的话和一张图（默认值由 yado_ai 给，可以换成 4 MB 以内的 PNG、JPEG、WebP），
+- 「测试用的内容」各档共用：文字测试的话、图片测试的话和一张图（默认值由 yado_ai 给，可以换成 3 MB 以内的 PNG、JPEG、WebP），
   在页面上改了一直有效，美国、广州分开记。
 - 「能写哪些字段」：yado_ai 给的说明，一行一句；能用的模型列表收起来，可以筛选，点一下复制模型 ID。
 - 每档一张卡片（`TierCard.svelte`）：标来源（「console 里设置的」带发布时间和发布人，或「代码默认」），编辑框预填现在在用的 JSON，

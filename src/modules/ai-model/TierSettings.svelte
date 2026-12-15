@@ -153,7 +153,7 @@
     notice = { tier, text };
   }
 
-  /** 选了测试图片：只收 PNG、JPEG、WebP，4 MB 以内 */
+  /** 选了测试图片：只收 PNG、JPEG、WebP，3 MB 以内 */
   async function chooseImage(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
     const input = event.currentTarget;
     const file = input.files?.[0];
@@ -169,7 +169,7 @@
       return;
     }
     if (file.size > PROBE_IMAGE_MAX_BYTES) {
-      imageError = `图片太大（${(file.size / 1024 / 1024).toFixed(1)} MB），换一张 4 MB 以内的`;
+      imageError = `图片太大（${(file.size / 1024 / 1024).toFixed(1)} MB），换一张 3 MB 以内的`;
       return;
     }
     const target = server;

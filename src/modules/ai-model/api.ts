@@ -38,8 +38,8 @@ export const PROBE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as co
 /** 测试图片的格式 */
 export type ProbeImageType = (typeof PROBE_IMAGE_TYPES)[number];
 
-/** 测试图片最大多少字节：请求体上限约 6 MB，图片转成 base64 还要大三分之一 */
-export const PROBE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+/** 测试图片最大多少字节：yado_ai 前面 nginx 限 5 MB，图片转成 base64 还要大三分之一 */
+export const PROBE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 
 /** 测试的话最多几个字 */
 export const PROBE_TEXT_MAX = 500;
