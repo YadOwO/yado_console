@@ -11,7 +11,7 @@
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { HAS_SERVER_SWITCH, IS_DEV_ENV, isServerId, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { HAS_SERVER_SWITCH, IS_DEV_ENV, isServerId, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { readAsDataUrl } from '../../lib/file';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -38,7 +38,7 @@
     global: 'OpenRouter',
   };
 
-  const server = $derived(parseServer(queryParam('server')));
+  const server = $derived(parseServer(queryParam('server'), DEFAULT_SERVER));
 
   let settings = $state<ITierSettings | null>(null);
   let isLoading = $state(true);
@@ -81,11 +81,6 @@
     const models = settings?.availableModels ?? [];
     return keyword === '' ? models : models.filter((id) => id.toLowerCase().includes(keyword));
   });
-
-  /** 地址栏里的服务器，缺省或认不出时按默认的 */
-  function parseServer(value: string | null): ServerId {
-    return isServerId(value) ? value : DEFAULT_SERVER;
-  }
 
   /** 切换服务器，写回地址栏；默认的不写 */
   function setServer(next: ServerId): void {

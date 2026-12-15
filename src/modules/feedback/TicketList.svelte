@@ -13,6 +13,7 @@
     HAS_SERVER_SWITCH,
     isProductCode,
     PRODUCTS,
+    parseServer,
     productName,
     SERVERS,
     serverName,
@@ -23,7 +24,7 @@
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { current, navigate, queryParam } from '../../lib/router.svelte';
   import { listTickets, statusLabel, type ITicketListItem, type TicketStatus } from './api';
-  import { conversationHref, feedbackNav, parseServer } from './nav';
+  import { conversationHref, feedbackNav } from './nav';
 
   /** 状态筛选：多一个「全部」 */
   type StatusFilter = TicketStatus | 'all';

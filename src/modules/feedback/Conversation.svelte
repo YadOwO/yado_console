@@ -9,7 +9,7 @@
 
   import { refreshBadges } from '../../lib/admin-status.svelte';
   import { signIn } from '../../lib/auth';
-  import { productName, serverName } from '../../lib/config';
+  import { parseServer, productName, serverName } from '../../lib/config';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
@@ -29,7 +29,7 @@
     type TicketStatus,
   } from './api';
   import { queryParam } from '../../lib/router.svelte';
-  import { listHrefFor, parseServer } from './nav';
+  import { listHrefFor } from './nav';
 
   let { id }: { id: string } = $props();
 

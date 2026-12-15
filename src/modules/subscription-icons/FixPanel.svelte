@@ -142,7 +142,7 @@
     {/each}
   </div>
 
-  <div class="segmented" role="group" aria-label="改法">
+  <div class="segmented modes" role="group" aria-label="改法">
     <button type="button" aria-pressed={mode === 'existing'} onclick={() => (mode = 'existing')}>换成库里已有的</button>
     <button type="button" aria-pressed={mode === 'upload'} onclick={() => (mode = 'upload')}>上传图片</button>
     <button type="button" aria-pressed={mode === 'agent'} onclick={() => (mode = 'agent')}>让 agent 去找</button>
@@ -302,6 +302,16 @@
 </div>
 
 <style>
+  /* 手机上按钮整个换到下一行，不在按钮里折字 */
+  .modes {
+    flex-wrap: wrap;
+    align-self: flex-start;
+  }
+
+  .modes button {
+    white-space: nowrap;
+  }
+
   .panel {
     display: flex;
     flex-direction: column;

@@ -15,7 +15,7 @@
 
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
-  import { HAS_SERVER_SWITCH, isServerId, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { HAS_SERVER_SWITCH, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -81,11 +81,6 @@
   /** 地址栏里的分组，缺省或认不出时按「最近新增」 */
   function parseGroup(value: string | null): IconGroup {
     return value === 'reported' || value === 'confirmed' ? value : 'pending';
-  }
-
-  /** 地址栏里的服务器，缺省或认不出时按美国 */
-  function parseServer(value: string | null): ServerId {
-    return isServerId(value) ? value : 'us';
   }
 
   /** 地址栏里的分类，认不出时按「全部」 */
@@ -305,6 +300,13 @@
       }
     }, 15_000);
     return () => clearInterval(timer);
+  });
+
+  // 切换服务器时清掉上一台的分组数字，等新的加载回来再显示
+  $effect(() => {
+    void server;
+    pendingCount = null;
+    reportedCount = null;
   });
 
   // 切换服务器、分组时收起面板、清掉提示

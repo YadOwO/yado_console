@@ -72,6 +72,19 @@ export function isServerId(value: string | null): value is ServerId {
   return SERVERS.some((server) => server.id === value);
 }
 
+/**
+ * 地址栏 ?server= 里的服务器；缺省或认不出（含 dev 里填了 cn）时按 fallback，默认美国（dev 只有一套，无论传什么都回到 us）。
+ *
+ * @param value 地址栏里 server 参数的值
+ * @param fallback 缺省或认不出时用的服务器，本身也必须在 SERVERS 里，否则退回 us
+ */
+export function parseServer(value: string | null, fallback: ServerId = 'us'): ServerId {
+  if (isServerId(value)) {
+    return value;
+  }
+  return isServerId(fallback) ? fallback : 'us';
+}
+
 /** 服务器的显示名 */
 export function serverName(id: ServerId): string {
   return SERVERS.find((server) => server.id === id)?.name ?? id;
