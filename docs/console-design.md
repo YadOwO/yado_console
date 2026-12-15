@@ -8,7 +8,8 @@
 - 用芽豆统一登录（Logto）登录。管理员资格由各后端判断：yado_hub、yado_ai 各有一份 `ADMIN_USER_IDS`，同一台服务器上填同一份。
   进不进管理端看 yado_hub；订阅图标页的接口由 yado_ai 自己判断。
 - 线上有美国、广州两套服务器（中国大陆的账号在广州），各有一套 Logto 和 yado_hub，数据互不相通。管理端以美国为主：
-  进管理端登录美国，Agent 只看美国；意见反馈、订阅图标页顶上可以切到广州（地址栏 `?server=cn`），第一次切过去要用广州的管理员账号再登录一次。
+  进管理端登录美国，Agent 只看美国；意见反馈、订阅图标页顶上可以切到广州（地址栏 `?server=cn`），AI 模型页默认就是广州（`?server=us` 看美国），
+  第一次切过去要用广州的管理员账号再登录一次。
   两套的「芽豆管理端」应用 App ID 相同，SDK 按 App ID 存 token，所以广州的客户端换了带 `:cn` 的存储名（见 `lib/auth.ts`）。
   退出时两套都退：先退广州，回到首页再接着退美国。侧栏的待处理数是两套加起来的。
 
@@ -94,6 +95,9 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
 | 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
 | 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]` |
+| yado_ai 的错误说明 | `lib/ai.ts` 的 `describeAiError` | 不在某台 yado_ai 管理员名单里时说清楚改哪台，其他错误用后端的提示 |
+| 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
+| 登录另一套 | `app.css` 的 `.empty.sign-in` | 没登录广州（或登录时还没申请这个后端）时，一句说明加一个「登录广州」按钮 |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
 
@@ -116,6 +120,17 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
   改过的叫法算人工指定、确认过；点过「图标不对」的用户 1 天后重新查到新图标，其他人手机上的旧图标最长 30 天后换。
 - 图标从 Apple 图片 CDN（`*.mzstatic.com`）或 yado_ai（官网图标）加载，nginx 的 CSP `img-src` 要放行。
 - yado_ai 的 API 资源要在登录时申请：接入这一页之前登录的，第一次打开会提示重新登录一次。
+
+## 第四个功能：AI 模型
+
+广州（中国大陆）的 yado_ai 用阿里云百炼，这一页可以换它用哪个模型，几秒内生效，不用重启。数据在 yado_ai，
+管理端调 yado_ai `/v1/admin/ai/model`（GET 看、PUT 换，`modules/ai-model/api.ts`）。
+
+- 默认打开广州，`?server=us` 看美国。美国用 OpenRouter，模型写在 yado_ai 代码里，只显示在用哪个，不能换。
+- 大字显示在用的模型，下面标来源：「console 设置」管理端设的，「服务器配置」服务器 .env 的 `AI_MAINLAND_MODEL`，「代码默认」。
+- 换模型：输入框既能搜下面百炼托管的模型列表，也能直接填列表里没有的 ID（小写字母、数字、点和横线，不能有 `/`）。
+  点「切换」后 yado_ai 先试一次调用工具和看图（1～5 秒），通过才保存；没通过（422）把原因显示出来，模型不变。
+- 管理端设过的可以「恢复默认」：清掉设置，回到服务器配置或代码默认的模型，点之前确认一次。
 
 ## 以后
 

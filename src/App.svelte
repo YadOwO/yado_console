@@ -3,7 +3,7 @@
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
-   * 登录和管理员校验只看美国；意见反馈、订阅图标页可以切到广州，侧栏的待处理数是两套加起来的。
+   * 登录和管理员校验只看美国；意见反馈、订阅图标、AI 模型页可以切到广州，侧栏的待处理数是两套加起来的。
    */
   import { onMount, untrack } from 'svelte';
 
@@ -33,6 +33,7 @@
   import AgentOverview from './modules/agents/Overview.svelte';
   import AgentRunDetail from './modules/agents/RunDetail.svelte';
   import AgentRunList from './modules/agents/RunList.svelte';
+  import ModelSwitch from './modules/ai-model/ModelSwitch.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
   import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
@@ -148,6 +149,15 @@
             <span>订阅图标</span>
           </span>
         </a>
+        <a class="nav-item" href="/ai-model" aria-current={route.name === 'aiModel' ? 'page' : undefined}>
+          <span class="nav-label">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="10" rx="2" />
+              <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" stroke-linecap="round" />
+            </svg>
+            <span>AI 模型</span>
+          </span>
+        </a>
         <a class="nav-item" href="/agents" aria-current={isAgentPage ? 'page' : undefined}>
           <span class="nav-label">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -176,6 +186,8 @@
         {/key}
       {:else if route.name === 'subscriptionIcons'}
         <IconLibrary />
+      {:else if route.name === 'aiModel'}
+        <ModelSwitch />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}
@@ -388,9 +400,13 @@
       padding: 0;
     }
 
+    /* 导航项多了一行放不下：导航左右滑，退出按钮固定在右边 */
     .nav {
       flex-direction: row;
       gap: 2px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
 
     .nav-item {

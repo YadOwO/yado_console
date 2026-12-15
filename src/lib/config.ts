@@ -36,7 +36,7 @@ export const CN_AI_API: string = import.meta.env.VITE_CN_AI_API ?? 'https://cn-a
 /**
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
  *
- * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈、订阅图标可以切到广州，广州要另外登录一次。
+ * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈、订阅图标、AI 模型可以切到广州，广州要另外登录一次。
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
 export const SERVERS = [
