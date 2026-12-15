@@ -297,7 +297,7 @@
       </button>
     {/if}
     <span class="spacer"></span>
-    <button class="btn" type="button" onclick={onClose}>收起</button>
+    <button class="btn" type="button" disabled={isBusy} onclick={onClose}>收起</button>
   </div>
 </div>
 
