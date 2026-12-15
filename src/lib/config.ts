@@ -8,6 +8,12 @@
 /** 统一登录（Logto）地址 */
 export const LOGTO_ENDPOINT: string = import.meta.env.VITE_LOGTO_ENDPOINT ?? 'https://accounts.yado1225.top';
 
+/**
+ * 是不是 mini 上的 dev 环境：dev 的 Logto 地址是 dev- 开头（dev-accounts.yado1225.top）。
+ * dev 只有一套服务（mini 上的 dev-*），没有广州；广州的地址默认是线上的，dev 管理端绝不能连过去。
+ */
+export const IS_DEV_ENV: boolean = /^https?:\/\/dev-/.test(LOGTO_ENDPOINT);
+
 /** Logto 后台「芽豆管理端」单页应用（yado_console）的 App ID */
 export const LOGTO_APP_ID: string = import.meta.env.VITE_LOGTO_APP_ID ?? 'n2pvxn8lkz9mh2i51lxrg';
 
@@ -24,14 +30,13 @@ export const AI_RESOURCE = 'https://api.yado1225.top/ai';
 export const AI_API: string = import.meta.env.VITE_AI_API ?? 'https://ai-api.yado1225.top';
 
 /** 广州那套的统一登录（Logto）地址 */
-export const CN_LOGTO_ENDPOINT: string =
-  import.meta.env.VITE_CN_LOGTO_ENDPOINT ?? 'https://cn-accounts.yado1225.top';
+export const CN_LOGTO_ENDPOINT: string = IS_DEV_ENV ? LOGTO_ENDPOINT : (import.meta.env.VITE_CN_LOGTO_ENDPOINT ?? 'https://cn-accounts.yado1225.top');
 
 /** 广州那套的 yado_hub 地址 */
-export const CN_HUB_API: string = import.meta.env.VITE_CN_HUB_API ?? 'https://cn-hub-api.yado1225.top';
+export const CN_HUB_API: string = IS_DEV_ENV ? HUB_API : (import.meta.env.VITE_CN_HUB_API ?? 'https://cn-hub-api.yado1225.top');
 
-/** 广州那套的 yado_ai 地址 */
-export const CN_AI_API: string = import.meta.env.VITE_CN_AI_API ?? 'https://cn-ai-api.yado1225.top';
+/** 广州那套的 yado_ai 地址；dev 里和 dev 自己的一样（下同），保证 dev 管理端连不到线上 */
+export const CN_AI_API: string = IS_DEV_ENV ? AI_API : (import.meta.env.VITE_CN_AI_API ?? 'https://cn-ai-api.yado1225.top');
 
 /**
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
@@ -39,15 +44,30 @@ export const CN_AI_API: string = import.meta.env.VITE_CN_AI_API ?? 'https://cn-a
  * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈、订阅图标、AI 模型可以切到广州，广州要另外登录一次。
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
-export const SERVERS = [
+const ALL_SERVERS = [
   { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT },
   { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT },
 ] as const;
 
 /** 服务器代号：us 美国，cn 广州 */
-export type ServerId = (typeof SERVERS)[number]['id'];
+export type ServerId = (typeof ALL_SERVERS)[number]['id'];
 
-/** 判断是否为服务器代号 */
+/** 一套服务器：代号、显示名、Logto 地址 */
+export interface IServer {
+  id: ServerId;
+  name: string;
+  logtoEndpoint: string;
+}
+
+/** 这个管理端能连的服务器：线上是美国、广州两套；dev 只有 dev 自己一套（代号沿用 us），界面上叫 dev，也不显示切换 */
+export const SERVERS: readonly IServer[] = IS_DEV_ENV
+  ? [{ id: 'us', name: 'dev', logtoEndpoint: LOGTO_ENDPOINT }]
+  : ALL_SERVERS;
+
+/** 是否有多套服务器可以切换；dev 只有一套，页面不显示「美国 / 广州」切换 */
+export const HAS_SERVER_SWITCH: boolean = SERVERS.length > 1;
+
+/** 判断是否为这个管理端能连的服务器代号；dev 里 cn 不算，地址栏带 ?server=cn 也会回到 dev */
 export function isServerId(value: string | null): value is ServerId {
   return SERVERS.some((server) => server.id === value);
 }

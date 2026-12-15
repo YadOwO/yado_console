@@ -11,7 +11,7 @@
 
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
-  import { isServerId, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { HAS_SERVER_SWITCH, IS_DEV_ENV, isServerId, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { ApiError, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -21,7 +21,7 @@
   const PAGE_PATH = '/ai-model';
 
   /** 不写 ?server= 时看哪套：只有广州能换，默认广州 */
-  const DEFAULT_SERVER: ServerId = 'cn';
+  const DEFAULT_SERVER: ServerId = isServerId('cn') ? 'cn' : 'us';
 
   const server = $derived(parseServer(queryParam('server')));
 
@@ -173,16 +173,22 @@
   <header class="page-header wraps">
     <div class="page-title">
       <h1>AI 模型</h1>
-      <p class="page-sub">各 App 的 AI 用哪个模型；广州用阿里云百炼，可以在这里换，美国只能看</p>
+      <p class="page-sub">
+        {IS_DEV_ENV
+          ? 'dev 环境（mini）的 AI 用哪个模型；dev 和广州一样用阿里云百炼，可以在这里换，不影响线上'
+          : '各 App 的 AI 用哪个模型；广州用阿里云百炼，可以在这里换，美国只能看'}
+      </p>
     </div>
     <div class="filters">
-      <div class="segmented" role="group" aria-label="服务器">
-        {#each SERVERS as option (option.id)}
-          <button type="button" aria-pressed={server === option.id} onclick={() => setServer(option.id)}>
-            {option.name}
-          </button>
-        {/each}
-      </div>
+      {#if HAS_SERVER_SWITCH}
+        <div class="segmented" role="group" aria-label="服务器">
+          {#each SERVERS as option (option.id)}
+            <button type="button" aria-pressed={server === option.id} onclick={() => setServer(option.id)}>
+              {option.name}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <button class="btn" type="button" onclick={() => void reload()} disabled={isLoading || busyAction !== null}>
         刷新
       </button>

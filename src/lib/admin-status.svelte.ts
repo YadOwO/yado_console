@@ -4,7 +4,7 @@
  * 美国的状态决定能不能进管理端；广州只在登录过广州后查它的待处理反馈单数，查不到不影响使用。
  */
 import { isAuthenticated } from './auth';
-import type { ServerId } from './config';
+import { isServerId, type ServerId } from './config';
 import { fetchAdminStatus, type IAdminStatus } from './hub';
 
 /**
@@ -32,7 +32,8 @@ export async function refreshAdminStatus(): Promise<IAdminStatus> {
 /** 重新查询广州的待处理反馈单数；没登录广州时不发请求，失败时清空，不抛错 */
 export async function refreshCnPendingCount(): Promise<void> {
   try {
-    if (!(await isAuthenticated('cn'))) {
+    // dev 没有广州，不能拿线上广州的数
+    if (!isServerId('cn') || !(await isAuthenticated('cn'))) {
       adminStatus.cnPendingTicketCount = null;
       return;
     }

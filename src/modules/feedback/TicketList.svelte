@@ -10,6 +10,7 @@
   import { pendingCountOf, refreshBadges } from '../../lib/admin-status.svelte';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import {
+    HAS_SERVER_SWITCH,
     isProductCode,
     PRODUCTS,
     productName,
@@ -181,18 +182,20 @@
       <p class="page-sub">用户从各产品发来的反馈；美国、广州两台服务器的反馈分开存放</p>
     </div>
     <div class="filters">
-      <div class="segmented" role="group" aria-label="服务器">
-        {#each SERVERS as option (option.id)}
-          {@const count = pendingCountOf(option.id)}
-          <button
-            type="button"
-            aria-pressed={server === option.id}
-            onclick={() => setFilter(option.id, status, product)}
-          >
-            {option.name}{#if count !== null && count > 0}<span class="count">{count}</span>{/if}
-          </button>
-        {/each}
-      </div>
+      {#if HAS_SERVER_SWITCH}
+        <div class="segmented" role="group" aria-label="服务器">
+          {#each SERVERS as option (option.id)}
+            {@const count = pendingCountOf(option.id)}
+            <button
+              type="button"
+              aria-pressed={server === option.id}
+              onclick={() => setFilter(option.id, status, product)}
+            >
+              {option.name}{#if count !== null && count > 0}<span class="count">{count}</span>{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
       <div class="segmented" role="group" aria-label="状态">
         {#each STATUS_FILTERS as option (option.value)}
           <button

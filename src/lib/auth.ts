@@ -14,7 +14,16 @@ import LogtoClient, {
   generateState,
 } from '@logto/browser';
 
-import { AI_RESOURCE, HUB_RESOURCE, IS_AUTH_DEV_BYPASS, LOGTO_APP_ID, SERVERS, type ServerId } from './config';
+import {
+  AI_RESOURCE,
+  HUB_RESOURCE,
+  IS_AUTH_DEV_BYPASS,
+  isServerId,
+  LOGTO_APP_ID,
+  LOGTO_ENDPOINT,
+  SERVERS,
+  type ServerId,
+} from './config';
 
 /** 登录回调路径；与 Logto 后台登记的 Redirect URI 一致，两套服务器共用 */
 export const CALLBACK_PATH = '/callback';
@@ -38,8 +47,9 @@ const PENDING_SIGN_OUT_KEY = 'yado.console.pendingSignOut';
  * 资源要在登录时就申请，登录之后才加进来的资源取不到 token（按登录失效处理），要退出再登录一次。
  */
 function logtoConfig(id: ServerId): { endpoint: string; appId: string; resources: string[] } {
-  const server = SERVERS.find((item) => item.id === id) ?? SERVERS[0];
-  return { endpoint: server.logtoEndpoint, appId: LOGTO_APP_ID, resources: [HUB_RESOURCE, AI_RESOURCE] };
+  // dev 没有广州：找不到时用本环境自己的 Logto，绝不连到线上
+  const endpoint = SERVERS.find((item) => item.id === id)?.logtoEndpoint ?? LOGTO_ENDPOINT;
+  return { endpoint, appId: LOGTO_APP_ID, resources: [HUB_RESOURCE, AI_RESOURCE] };
 }
 
 /**
@@ -113,7 +123,8 @@ export async function signIn(server: ServerId = 'us'): Promise<void> {
  * @returns 登录前所在的站内路径
  */
 export async function handleSignInCallback(): Promise<string> {
-  const server: ServerId = readStorage('session', SIGN_IN_SERVER_KEY) === 'cn' ? 'cn' : 'us';
+  const stored = readStorage('session', SIGN_IN_SERVER_KEY);
+  const server: ServerId = isServerId(stored) ? stored : 'us';
   writeStorage('session', SIGN_IN_SERVER_KEY, null);
   await clients[server].handleSignInCallback(location.href);
   const path = readStorage('session', RETURN_PATH_KEY) ?? '/';
