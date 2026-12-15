@@ -5,9 +5,10 @@
 - 网页管理端，管理芽豆全部产品（yadoA、yadoI……），地址 `https://console.yado1225.top`。
 - **纯静态单页应用**：由服务器上已有的 nginx 直接提供文件，不新增后端服务和容器，不占服务器内存。
 - 管理端自己不存数据。每个功能直接调用对应后端的管理接口，例如意见反馈调 yado_hub `/v1/admin/feedback/*`。
-- 用芽豆统一登录（Logto）登录。管理员资格由各后端判断，目前是 yado_hub 的 `ADMIN_USER_IDS`。
+- 用芽豆统一登录（Logto）登录。管理员资格由各后端判断：yado_hub、yado_ai 各有一份 `ADMIN_USER_IDS`，同一台服务器上填同一份。
+  进不进管理端看 yado_hub；订阅图标页的接口由 yado_ai 自己判断。
 - 线上有美国、广州两套服务器（中国大陆的账号在广州），各有一套 Logto 和 yado_hub，数据互不相通。管理端以美国为主：
-  进管理端登录美国，Agent 只看美国；意见反馈页顶上可以切到广州（地址栏 `?server=cn`），第一次切过去要用广州的管理员账号再登录一次。
+  进管理端登录美国，Agent 只看美国；意见反馈、订阅图标页顶上可以切到广州（地址栏 `?server=cn`），第一次切过去要用广州的管理员账号再登录一次。
   两套的「芽豆管理端」应用 App ID 相同，SDK 按 App ID 存 token，所以广州的客户端换了带 `:cn` 的存储名（见 `lib/auth.ts`）。
   退出时两套都退：先退广州，回到首页再接着退美国。侧栏的待处理数是两套加起来的。
 
@@ -92,13 +93,27 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 定时刷新 | `lib/poll.ts` | 页面可见时定时做一件事，切回页面时补一次 |
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
 | 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
-| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS` 放 yado_hub 地址；要按服务器发请求的功能用 `HUBS[server]` |
+| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]` |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
+
+## 第三个功能：订阅图标
+
+芽豆账本按订阅名找服务图标，找到的记进 yado_ai 的图标库给所有人用（美国、广州各一个库）。这一页看图标库，数据在 yado_ai，
+管理端直接调 yado_ai `/v1/admin/yadoa/subscription-icons/*`（`lib/ai.ts` 的 `AIS`）。
+
+- 两组：「最近新增」是自动学到、还没人看过的叫法所在的服务，最近学到的在前；「已确认」是初始名单、人工指定的和确认过的，按名字排。
+  可以按分类筛、按服务名 / 官网 / 叫法搜。
+- 最近新增里每个服务有「确认」：只确认这次看到的叫法（橙色的），确认过的叫法不再因用户报错停用。
+  确认过的服务以后又学到新叫法，会因为新叫法回到最近新增。
+- 「图标不对」的报错、改指向这一期不做，仍在服务器上用 yado_ai 的 `src/scripts/subscription-icons.ts`。
+- 图标从 Apple 图片 CDN（`*.mzstatic.com`）或 yado_ai（官网图标）加载，nginx 的 CSP `img-src` 要放行。
+- yado_ai 的 API 资源要在登录时申请：接入这一页之前登录的，第一次打开会提示重新登录一次。
 
 ## 以后
 
 - **显示用户名**：yado_hub 接入 Logto Management API，列表和详情显示用户名而不只是用户 ID。
 - **新功能**：例如 AI 点数管理。在对应后端加管理接口，管理端再加一个导航项和 `modules/<功能>/`。
   - 新后端需要在 `auth.ts` 的 resources 里加上它的 API 资源，在 nginx 的 CSP `connect-src` 里加上它的地址。
-- **管理员名单改用 Logto 角色（RBAC）**：等第二个后端有管理接口时再改，届时不再在每个后端各维护一份 `ADMIN_USER_IDS`。
+- **管理员名单改用 Logto 角色（RBAC）**：yado_ai 是第二个有管理接口的后端，2026-12-14 维护者决定先照抄一份 `ADMIN_USER_IDS`
+  （只有一个管理员，改 RBAC 要动两台 Logto 和 hub）。管理员多了或后端再多时再改，届时不再在每个后端各维护一份。

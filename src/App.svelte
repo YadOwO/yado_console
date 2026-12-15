@@ -3,7 +3,7 @@
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
-   * 登录和管理员校验只看美国；意见反馈页可以切到广州，侧栏的待处理数是两套加起来的。
+   * 登录和管理员校验只看美国；意见反馈、订阅图标页可以切到广州，侧栏的待处理数是两套加起来的。
    */
   import { onMount, untrack } from 'svelte';
 
@@ -35,6 +35,7 @@
   import AgentRunList from './modules/agents/RunList.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
+  import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
 
   /** 启动阶段：确认登录与管理员身份后才进入 ready */
   type Phase =
@@ -136,6 +137,17 @@
             <span class="badge" aria-label="{pendingCount} 条待处理">{pendingCount}</span>
           {/if}
         </a>
+        <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
+          <span class="nav-label">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
+              <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
+              <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
+              <rect x="13" y="13" width="6.5" height="6.5" rx="1.8" />
+            </svg>
+            <span>订阅图标</span>
+          </span>
+        </a>
         <a class="nav-item" href="/agents" aria-current={isAgentPage ? 'page' : undefined}>
           <span class="nav-label">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -162,6 +174,8 @@
         {#key route.id}
           <Conversation id={route.id} />
         {/key}
+      {:else if route.name === 'subscriptionIcons'}
+        <IconLibrary />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}

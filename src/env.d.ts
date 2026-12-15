@@ -9,10 +9,14 @@ interface ImportMetaEnv {
   readonly VITE_LOGTO_APP_ID?: string;
   /** yado_hub 地址 */
   readonly VITE_HUB_API?: string;
+  /** yado_ai 地址 */
+  readonly VITE_AI_API?: string;
   /** 广州那套的统一登录（Logto）地址 */
   readonly VITE_CN_LOGTO_ENDPOINT?: string;
   /** 广州那套的 yado_hub 地址 */
   readonly VITE_CN_HUB_API?: string;
+  /** 广州那套的 yado_ai 地址 */
+  readonly VITE_CN_AI_API?: string;
   /** 为 'true' 时跳过登录，仅 pnpm dev 下生效 */
   readonly VITE_AUTH_DEV_BYPASS?: string;
 }

@@ -58,6 +58,7 @@ export type Route =
   | { name: 'agentRuns' }
   | { name: 'agentRun'; machineId: string; runId: string }
   | { name: 'agentLessons' }
+  | { name: 'subscriptionIcons' }
   | { name: 'callback' }
   | { name: 'notFound' };
 
@@ -86,6 +87,9 @@ export function matchRoute(path: string): Route {
   }
   if (path === CALLBACK_PATH) {
     return { name: 'callback' };
+  }
+  if (path === '/subscription-icons') {
+    return { name: 'subscriptionIcons' };
   }
   const agentPage = AGENT_PAGES[path];
   if (agentPage !== undefined) {

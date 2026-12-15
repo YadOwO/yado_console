@@ -17,6 +17,12 @@ export const HUB_RESOURCE = 'https://api.yado1225.top/hub';
 /** yado_hub 地址 */
 export const HUB_API: string = import.meta.env.VITE_HUB_API ?? 'https://hub-api.yado1225.top';
 
+/** yado_ai（AI 服务，订阅图标库在这里）在 Logto 中的 API 资源标识；广州的 Logto 是从美国复制的，标识相同 */
+export const AI_RESOURCE = 'https://api.yado1225.top/ai';
+
+/** yado_ai 地址 */
+export const AI_API: string = import.meta.env.VITE_AI_API ?? 'https://ai-api.yado1225.top';
+
 /** 广州那套的统一登录（Logto）地址 */
 export const CN_LOGTO_ENDPOINT: string =
   import.meta.env.VITE_CN_LOGTO_ENDPOINT ?? 'https://cn-accounts.yado1225.top';
@@ -24,10 +30,13 @@ export const CN_LOGTO_ENDPOINT: string =
 /** 广州那套的 yado_hub 地址 */
 export const CN_HUB_API: string = import.meta.env.VITE_CN_HUB_API ?? 'https://cn-hub-api.yado1225.top';
 
+/** 广州那套的 yado_ai 地址 */
+export const CN_AI_API: string = import.meta.env.VITE_CN_AI_API ?? 'https://cn-ai-api.yado1225.top';
+
 /**
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
  *
- * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈可以切到广州，广州要另外登录一次。
+ * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈、订阅图标可以切到广州，广州要另外登录一次。
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
 export const SERVERS = [

@@ -14,7 +14,7 @@ import LogtoClient, {
   generateState,
 } from '@logto/browser';
 
-import { HUB_RESOURCE, IS_AUTH_DEV_BYPASS, LOGTO_APP_ID, SERVERS, type ServerId } from './config';
+import { AI_RESOURCE, HUB_RESOURCE, IS_AUTH_DEV_BYPASS, LOGTO_APP_ID, SERVERS, type ServerId } from './config';
 
 /** 登录回调路径；与 Logto 后台登记的 Redirect URI 一致，两套服务器共用 */
 export const CALLBACK_PATH = '/callback';
@@ -32,10 +32,14 @@ const SIGN_IN_SERVER_KEY = 'yado.console.signInServer';
  */
 const PENDING_SIGN_OUT_KEY = 'yado.console.pendingSignOut';
 
-/** 一套服务器的 Logto 配置；以后接入其他后端时，把它的 API 资源加进 resources */
+/**
+ * 一套服务器的 Logto 配置；以后接入其他后端时，把它的 API 资源加进 resources。
+ *
+ * 资源要在登录时就申请，登录之后才加进来的资源取不到 token（按登录失效处理），要退出再登录一次。
+ */
 function logtoConfig(id: ServerId): { endpoint: string; appId: string; resources: string[] } {
   const server = SERVERS.find((item) => item.id === id) ?? SERVERS[0];
-  return { endpoint: server.logtoEndpoint, appId: LOGTO_APP_ID, resources: [HUB_RESOURCE] };
+  return { endpoint: server.logtoEndpoint, appId: LOGTO_APP_ID, resources: [HUB_RESOURCE, AI_RESOURCE] };
 }
 
 /**
