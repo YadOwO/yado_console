@@ -311,6 +311,22 @@ textarea:hover {
   text-align: center;
 }
 
+/* 操作成功后的一句提示，和 .error-banner 成对 */
+.ok-banner {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--resolved-bg);
+  color: var(--resolved);
+}
+
+/* 要先登录某套服务器才能看的页面：加在 .empty 上，一句说明下面一个登录按钮 */
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
 /* ---------- 以下是各页面共用的版式。写新页面先在这里找现成的类，页面自己的 <style> 只写它独有的 ---------- */
 
 /* 页面外壳：居中的一栏、标题与一句说明 */

@@ -13,10 +13,11 @@
    */
   import { onMount, untrack } from 'svelte';
 
+  import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { isServerId, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
-  import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
+  import { isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import {
     applyCandidate,
@@ -116,14 +117,6 @@
     return { server, group, category, keyword };
   }
 
-  /** 接口出错时给人看的说明 */
-  function describeError(error: unknown, target: ServerId): string {
-    if (error instanceof ApiError && error.code === 'FORBIDDEN') {
-      return `这个账号不在${serverName(target)}的 yado_ai 管理员名单里（ADMIN_USER_IDS），要和 yado_hub 的名单填成一样`;
-    }
-    return errorMessage(error);
-  }
-
   /**
    * 从第一页重新加载。
    *
@@ -164,7 +157,7 @@
       if (version === loadVersion) {
         // 取不到 yado_ai 的 token（没登录广州，或登录时还没有这个后端）都要重新登录这套服务器
         needsSignIn = isUnauthorized(error);
-        errorText = needsSignIn ? null : describeError(error, target);
+        errorText = needsSignIn ? null : describeAiError(error, target);
       }
     } finally {
       if (version === loadVersion) {
@@ -196,7 +189,7 @@
       pendingCount = page.pendingCount;
       reportedCount = page.reportedCount;
     } catch (error) {
-      errorText = describeError(error, server);
+      errorText = describeAiError(error, server);
     } finally {
       isLoadingMore = false;
     }
@@ -220,7 +213,7 @@
         pendingCount = pendingCount === null ? null : Math.max(0, pendingCount - 1);
       }
     } catch (error) {
-      errorText = describeError(error, target);
+      errorText = describeAiError(error, target);
     } finally {
       confirmingIds = confirmingIds.filter((id) => id !== item.id);
     }
@@ -247,7 +240,7 @@
         fixed(`「${item.name}」已换成「${task.candidates[index]?.name ?? ''}」的图标`);
       }
     } catch (error) {
-      errorText = describeError(error, target);
+      errorText = describeAiError(error, target);
     } finally {
       applyingTaskId = null;
     }
@@ -411,7 +404,7 @@
     <p class="error-banner">{errorText}</p>
   {/if}
   {#if noticeText !== null}
-    <p class="notice">{noticeText}</p>
+    <p class="ok-banner">{noticeText}</p>
   {/if}
 
   {#if needsSignIn}
@@ -573,13 +566,6 @@
     opacity: 1;
   }
 
-  .notice {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: var(--resolved-bg);
-    color: var(--resolved);
-  }
-
   .search {
     flex: 1;
     min-width: 180px;
@@ -588,13 +574,6 @@
 
   .search input {
     width: 100%;
-  }
-
-  .sign-in {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
   }
 
   .total {

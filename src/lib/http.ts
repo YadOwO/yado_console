@@ -23,7 +23,7 @@ export type Query = Record<string, string | number | undefined>;
 /** 请求选项 */
 export interface IRequestOptions {
   /** 默认 GET */
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT';
   /** 查询参数 */
   query?: Query;
   /** JSON 请求体 */
