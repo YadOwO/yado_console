@@ -275,13 +275,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .sign-in {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
   .ticket {
     display: flex;
     flex-direction: column;

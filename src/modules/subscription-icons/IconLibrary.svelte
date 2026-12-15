@@ -73,8 +73,8 @@
   let applyingTaskId = $state<string | null>(null);
   /** 改完后的一句提示 */
   let noticeText = $state<string | null>(null);
-  /** 图标加载失败的服务 ID：换成灰块，不显示破图 */
-  let brokenIconIds = $state<string[]>([]);
+  /** 图标加载失败的图片地址：换成灰块，不显示破图；换了新地址就重新显示 */
+  let brokenIconSrcs = $state<string[]>([]);
   /** 每次从第一页加载时递增；筛选切换后丢弃旧请求的结果 */
   let loadVersion = 0;
 
@@ -206,7 +206,7 @@
     errorText = null;
     try {
       await confirmIcon(target, item.id, keys);
-      if (target === server) {
+      if (target === server && group === 'pending' && items.some((other) => other.id === item.id)) {
         // 确认完就离开「最近新增」；期间又学到新叫法的，下次刷新会回来
         items = items.filter((other) => other.id !== item.id);
         total = Math.max(0, total - 1);
@@ -278,9 +278,9 @@
   }
 
   /** 图标加载失败（图片地址失效）时记下，换成灰块 */
-  function markBrokenIcon(id: string): void {
-    if (!brokenIconIds.includes(id)) {
-      brokenIconIds = [...brokenIconIds, id];
+  function markBrokenIcon(src: string): void {
+    if (!brokenIconSrcs.includes(src)) {
+      brokenIconSrcs = [...brokenIconSrcs, src];
     }
   }
 
@@ -440,17 +440,18 @@
       {#each items as item (item.id)}
         {@const label = categoryLabel(item.category)}
         {@const shownAt = shownTime(item)}
+        {@const src = iconSrc(server, item.iconUrl)}
         <li class="row">
           <img
             class="icon"
-            class:broken={brokenIconIds.includes(item.id)}
-            src={iconSrc(server, item.iconUrl)}
+            class:broken={brokenIconSrcs.includes(src)}
+            {src}
             alt=""
             width="44"
             height="44"
             loading="lazy"
             referrerpolicy="no-referrer"
-            onerror={() => markBrokenIcon(item.id)}
+            onerror={() => markBrokenIcon(src)}
           />
           <div class="body">
             <div class="inline-row">
