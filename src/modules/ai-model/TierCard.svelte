@@ -35,8 +35,8 @@
     notice: string | null;
     /** 发布或退回成功：换上返回的数据，并在这一档显示提示 */
     onUpdated: (server: ServerId, settings: ITierSettings, notice: string) => void;
-    /** 登录失效，要重新登录 */
-    onUnauthorized: () => void;
+    /** 登录失效，要重新登录；带上是哪套服务器，切走后旧请求的 401 不该影响当前服务器 */
+    onUnauthorized: (server: ServerId) => void;
   }
 
   const { server, tier, probe, probeProblem, notice, onUpdated, onUnauthorized }: IProps = $props();
@@ -138,6 +138,8 @@
    * @param task 要做的事
    */
   async function run(action: Busy, task: () => Promise<void>): Promise<void> {
+    // 在任何等待之前记下服务器：卡片卸载后 server 可能已经变成父页面新选的那套
+    const target = server;
     if (busy !== null) {
       return;
     }
@@ -147,14 +149,14 @@
       await task();
     } catch (error) {
       if (isUnauthorized(error)) {
-        onUnauthorized();
+        onUnauthorized(target);
       } else if (error instanceof ApiError && error.code === 'MODEL_CONFIG_INVALID') {
         errorText = `配置不对：${error.message}`;
       } else if (error instanceof ApiError && error.code === 'MODEL_CONFIG_NOT_TESTED') {
         lastTest = null;
         errorText = `要重新测试：${error.message}`;
       } else {
-        errorText = describeAiError(error, server);
+        errorText = describeAiError(error, target);
       }
     } finally {
       busy = null;
@@ -186,6 +188,8 @@
     }
     void run('publish', async () => {
       onUpdated(server, await publishTier(server, tier.tier, config), `「${label}」已发布到${serverName(server)}`);
+      // 发布和当前一样的配置时卡片不会重建，这次测试已被用掉，要清掉才不会再让点发布
+      lastTest = null;
     });
   }
 

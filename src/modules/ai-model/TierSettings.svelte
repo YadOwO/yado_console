@@ -141,15 +141,29 @@
     }
   }
 
-  /** 某一档发布或退回成功：换上返回的数据，丢掉还没回来的刷新 */
+  /**
+   * 某一档发布或退回成功：只换上返回数据里这一档，丢掉还没回来的加载或刷新。
+   *
+   * 只换这一档，晚到的旧快照就不会把别的档刚发布的配置退回去。
+   */
   function applyUpdate(target: ServerId, tier: string, result: ITierSettings, text: string): void {
     if (target !== server) {
       return;
     }
     loadVersion += 1;
+    // 丢掉的加载不会再走自己的 finally，这里替它收尾
     isRefreshing = false;
+    isLoading = false;
     errorText = null;
-    settings = result;
+    if (settings === null) {
+      settings = result;
+    } else {
+      const updated = result.tiers.find((item) => item.tier === tier);
+      settings =
+        updated === undefined
+          ? result
+          : { ...settings, tiers: settings.tiers.map((item) => (item.tier === tier ? updated : item)) };
+    }
     notice = { tier, text };
   }
 
@@ -334,7 +348,11 @@
         {probeProblem}
         notice={notice?.tier === tier.tier ? notice.text : null}
         onUpdated={(target, result, text) => applyUpdate(target, tier.tier, result, text)}
-        onUnauthorized={() => (needsSignIn = true)}
+        onUnauthorized={(target) => {
+          if (target === server) {
+            needsSignIn = true;
+          }
+        }}
       />
     {/each}
   {/if}
