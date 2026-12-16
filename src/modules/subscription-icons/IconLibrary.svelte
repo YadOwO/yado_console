@@ -466,7 +466,7 @@
   </header>
 
   <div class="filters">
-    <div class="segmented" role="group" aria-label="分组">
+    <div class="segmented groups" role="group" aria-label="分组">
       <button
         type="button"
         aria-pressed={group === 'reported'}
@@ -516,7 +516,12 @@
         setFilter({ ...currentFilter(), keyword: keywordDraft.trim() });
       }}
     >
-      <input type="search" aria-label="搜索服务名、官网或叫法" placeholder="服务名、官网或叫法，回车搜索" bind:value={keywordDraft} />
+      <input
+        type="search"
+        aria-label={group === 'missed' ? '搜索名字' : '搜索服务名、官网或叫法'}
+        placeholder={group === 'missed' ? '名字，回车搜索' : '服务名、官网或叫法，回车搜索'}
+        bind:value={keywordDraft}
+      />
     </form>
   </div>
 
@@ -841,6 +846,11 @@
       align-items: center;
       width: 100%;
       justify-content: space-between;
+    }
+
+    .groups button {
+      padding: 0 8px;
+      white-space: nowrap;
     }
   }
 </style>
