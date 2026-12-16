@@ -7,6 +7,8 @@
    * 看过图标和叫法都对就点「确认」，之后这些叫法不会再因用户报错停用。确认过的服务又学到新叫法时会回到最近新增。
    * 每个服务都能「改图标」（见 FixPanel.svelte）：换成库里已有的、上传图片、让 Air 上的 agent 去找，或停用、认定没错。
    * agent 找到的候选显示在那一行，点「用这个」才生效；有任务在排队或在找时每 15 秒自动刷新一次。
+   * 「没找到」是 App 查图标没找到的订阅名（不记是谁查的），最近查过的在前：「找图标」用同一个面板（默认让 agent 去找），
+   * 不是线上服务的（房租、健身房）点「不用找」。指定了图标的名字成了叫法，用户的 App 过几天重新查时就有图标。
    *
    * 筛选条件放在地址栏（?server=&group=&category=&q=），刷新也不丢。美国、广州的图标库各学各的，顶上切换；
    * 广州要用广州的管理员账号另外登录一次。接入这一页之前登录的，要重新登录一次才能取到 yado_ai 的 token。
@@ -24,13 +26,18 @@
     CATEGORY_FILTERS,
     categoryLabel,
     confirmIcon,
+    dismissMisses,
     iconSrc,
     isCategoryFilter,
     listIcons,
+    listMisses,
     originHref,
     sourceLabel,
     type IconCategoryFilter,
     type IconGroup,
+    type IIconMiss,
+    type IIconMissPage,
+    type IIconPage,
     type IIconService,
     type IIconTask,
   } from './api';
@@ -39,10 +46,13 @@
   /** 页面地址 */
   const PAGE_PATH = '/subscription-icons';
 
+  /** 页面上的分组：图标库的三组，加上「没找到」的名字 */
+  type Group = IconGroup | 'missed';
+
   /** 地址栏里的筛选条件 */
   interface IFilter {
     server: ServerId;
-    group: IconGroup;
+    group: Group;
     category: IconCategoryFilter | 'all';
     keyword: string;
   }
@@ -53,11 +63,15 @@
   const keyword = $derived(queryParam('q')?.trim() ?? '');
 
   let items = $state<IIconService[]>([]);
+  /** 「没找到」的名字（在「没找到」组时用，这时 items 为空） */
+  let misses = $state<IIconMiss[]>([]);
   let total = $state(0);
   /** 「最近新增」一共几个；还没查到时为 null */
   let pendingCount = $state<number | null>(null);
   /** 「图标不对」一共几个；还没查到时为 null */
   let reportedCount = $state<number | null>(null);
+  /** 「没找到」一共几个；还没查到时为 null */
+  let missedCount = $state<number | null>(null);
   let isLoading = $state(true);
   let isLoadingMore = $state(false);
   let errorText = $state<string | null>(null);
@@ -65,8 +79,8 @@
   let needsSignIn = $state(false);
   /** 搜索框里正在输入的关键字；按回车才生效 */
   let keywordDraft = $state('');
-  /** 正在确认的服务 ID */
-  let confirmingIds = $state<string[]>([]);
+  /** 正在确认的服务 ID、正在点「不用找」的名字的 key */
+  let busyIds = $state<string[]>([]);
   /** 展开了「改图标」面板的服务 ID */
   let openFixId = $state<string | null>(null);
   /** 正在用 agent 候选的任务 ID */
@@ -79,8 +93,8 @@
   let loadVersion = 0;
 
   /** 地址栏里的分组，缺省或认不出时按「最近新增」 */
-  function parseGroup(value: string | null): IconGroup {
-    return value === 'reported' || value === 'confirmed' ? value : 'pending';
+  function parseGroup(value: string | null): Group {
+    return value === 'reported' || value === 'confirmed' || value === 'missed' ? value : 'pending';
   }
 
   /** 地址栏里的分类，认不出时按「全部」 */
@@ -123,6 +137,7 @@
       isLoading = true;
       needsSignIn = false;
       items = [];
+      misses = [];
       total = 0;
     }
     errorText = null;
@@ -132,22 +147,16 @@
         if (version === loadVersion) {
           needsSignIn = true;
           items = [];
+          misses = [];
         }
         return;
       }
-      const page = await listIcons(target, {
-        group,
-        category: category === 'all' ? undefined : category,
-        q: keyword === '' ? undefined : keyword,
-      });
+      const page = await fetchPage(target, 0);
       if (version !== loadVersion) {
         return;
       }
       needsSignIn = false;
-      items = page.items;
-      total = page.total;
-      pendingCount = page.pendingCount;
-      reportedCount = page.reportedCount;
+      showPage(page, false);
     } catch (error) {
       if (version === loadVersion) {
         // 取不到 yado_ai 的 token（没登录广州，或登录时还没有这个后端）都要重新登录这套服务器
@@ -161,28 +170,48 @@
     }
   }
 
+  /** 按当前分组查一页：「没找到」查名字，其余查服务 */
+  function fetchPage(target: ServerId, offset: number): Promise<IIconPage | IIconMissPage> {
+    const q = keyword === '' ? undefined : keyword;
+    return group === 'missed'
+      ? listMisses(target, q, offset)
+      : listIcons(target, { group, category: category === 'all' ? undefined : category, q, offset });
+  }
+
+  /**
+   * 显示查到的一页。
+   *
+   * @param isAppend 为 true 时接在已有的后面（加载更多），去掉重复的
+   */
+  function showPage(page: IIconPage | IIconMissPage, isAppend: boolean): void {
+    total = page.total;
+    missedCount = page.missedCount;
+    if ('pendingCount' in page) {
+      pendingCount = page.pendingCount;
+      reportedCount = page.reportedCount;
+      const known = new Set(isAppend ? items.map((item) => item.id) : []);
+      items = [...(isAppend ? items : []), ...page.items.filter((item) => !known.has(item.id))];
+      misses = [];
+    } else {
+      const known = new Set(isAppend ? misses.map((miss) => miss.key) : []);
+      misses = [...(isAppend ? misses : []), ...page.items.filter((miss) => !known.has(miss.key))];
+      items = [];
+    }
+  }
+
   /** 加载下一页 */
   async function loadMore(): Promise<void> {
-    if (items.length >= total || isLoadingMore) {
+    const shown = items.length + misses.length;
+    if (shown >= total || isLoadingMore) {
       return;
     }
     const version = loadVersion;
     isLoadingMore = true;
     try {
-      const page = await listIcons(server, {
-        group,
-        category: category === 'all' ? undefined : category,
-        q: keyword === '' ? undefined : keyword,
-        offset: items.length,
-      });
-      if (version !== loadVersion) {
-        return;
+      const page = await fetchPage(server, shown);
+      if (version === loadVersion) {
+        showPage(page, true);
       }
-      const known = new Set(items.map((item) => item.id));
-      items = [...items, ...page.items.filter((item) => !known.has(item.id))];
-      total = page.total;
-      pendingCount = page.pendingCount;
-      reportedCount = page.reportedCount;
     } catch (error) {
       errorText = describeAiError(error, server);
     } finally {
@@ -190,27 +219,53 @@
     }
   }
 
+  /**
+   * 做一件处理完这一行就离开当前列表的事（确认、不用找）：期间这一行的按钮不可点，出错显示在页面上。
+   *
+   * @param id 服务 ID 或名字的 key
+   * @param action 要做的事
+   * @returns 做成了、且还在同一套服务器上时为 true
+   */
+  async function settle(id: string, action: (target: ServerId) => Promise<unknown>): Promise<boolean> {
+    if (busyIds.includes(id)) {
+      return false;
+    }
+    const target = server;
+    busyIds = [...busyIds, id];
+    errorText = null;
+    try {
+      await action(target);
+      return target === server;
+    } catch (error) {
+      errorText = describeAiError(error, target);
+      return false;
+    } finally {
+      busyIds = busyIds.filter((other) => other !== id);
+    }
+  }
+
   /** 确认一个服务：只确认这里看到的、等确认的叫法 */
   async function confirm(item: IIconService): Promise<void> {
     const keys = item.aliases.filter((alias) => alias.isPending).map((alias) => alias.key);
-    if (keys.length === 0 || confirmingIds.includes(item.id)) {
+    if (keys.length === 0) {
       return;
     }
-    const target = server;
-    confirmingIds = [...confirmingIds, item.id];
-    errorText = null;
-    try {
-      await confirmIcon(target, item.id, keys);
-      if (target === server && group === 'pending' && items.some((other) => other.id === item.id)) {
-        // 确认完就离开「最近新增」；期间又学到新叫法的，下次刷新会回来
-        items = items.filter((other) => other.id !== item.id);
-        total = Math.max(0, total - 1);
-        pendingCount = pendingCount === null ? null : Math.max(0, pendingCount - 1);
-      }
-    } catch (error) {
-      errorText = describeAiError(error, target);
-    } finally {
-      confirmingIds = confirmingIds.filter((id) => id !== item.id);
+    const isDone = await settle(item.id, (target) => confirmIcon(target, item.id, keys));
+    if (isDone && group === 'pending' && items.some((other) => other.id === item.id)) {
+      // 确认完就离开「最近新增」；期间又学到新叫法的，下次刷新会回来
+      items = items.filter((other) => other.id !== item.id);
+      total = Math.max(0, total - 1);
+      pendingCount = pendingCount === null ? null : Math.max(0, pendingCount - 1);
+    }
+  }
+
+  /** 「不用找」：名字离开「没找到」，再被查到也不回来 */
+  async function dismiss(miss: IIconMiss): Promise<void> {
+    const isDone = await settle(miss.key, (target) => dismissMisses(target, [miss.key]));
+    if (isDone && misses.some((other) => other.key === miss.key)) {
+      misses = misses.filter((other) => other.key !== miss.key);
+      total = Math.max(0, total - 1);
+      missedCount = missedCount === null ? null : Math.max(0, missedCount - 1);
     }
   }
 
@@ -221,8 +276,12 @@
     void reload(true);
   }
 
-  /** 用 agent 找到的某个候选 */
-  async function useCandidate(item: IIconService, task: IIconTask, index: number): Promise<void> {
+  /**
+   * 用 agent 找到的某个候选。
+   *
+   * @param name 服务名或没找到的名字，提示里用
+   */
+  async function useCandidate(name: string, task: IIconTask, index: number): Promise<void> {
     if (applyingTaskId !== null) {
       return;
     }
@@ -232,7 +291,7 @@
     try {
       await applyCandidate(target, task.id, index);
       if (target === server) {
-        fixed(`「${item.name}」已换成「${task.candidates[index]?.name ?? ''}」的图标`);
+        fixed(`「${name}」已换成「${task.candidates[index]?.name ?? ''}」的图标`);
       }
     } catch (error) {
       errorText = describeAiError(error, target);
@@ -289,7 +348,9 @@
   });
 
   // 有任务在排队或在找时，每 15 秒在后台刷新一次，等 agent 交回结果
-  const hasActiveTask = $derived(items.some((item) => item.task?.status === 'queued' || item.task?.status === 'running'));
+  const hasActiveTask = $derived(
+    [...items, ...misses].some((item) => item.task?.status === 'queued' || item.task?.status === 'running'),
+  );
   $effect(() => {
     if (!hasActiveTask) {
       return;
@@ -307,6 +368,7 @@
     void server;
     pendingCount = null;
     reportedCount = null;
+    missedCount = null;
   });
 
   // 切换服务器、分组时收起面板、清掉提示
@@ -333,6 +395,51 @@
     return () => document.removeEventListener('visibilitychange', onVisible);
   });
 </script>
+
+{#snippet taskBlock(task: IIconTask | null, name: string)}
+  {#if task !== null}
+    <div class="task">
+      <p class="task-status" class:failed={task.status === 'failed'}>{taskText(task)}</p>
+      {#if task.status === 'done'}
+        <ul class="candidates">
+          {#each task.candidates as candidate, index (index)}
+            <li class="candidate">
+              <img
+                class="candidate-icon"
+                src={iconSrc(server, candidate.iconUrl)}
+                alt=""
+                width="36"
+                height="36"
+                referrerpolicy="no-referrer"
+              />
+              <div class="candidate-body">
+                <span class="name">{candidate.name}</span>
+                <span class="muted origin">
+                  <a class="link" href={originHref(candidate)} target="_blank" rel="noreferrer">
+                    {candidate.appStoreId !== null ? `App Store（${candidate.storefront.toUpperCase()}）` : candidate.website}
+                  </a>
+                  {#if candidate.note !== null}· {candidate.note}{/if}
+                </span>
+              </div>
+              <button
+                class="btn"
+                type="button"
+                disabled={applyingTaskId !== null}
+                onclick={() => void useCandidate(name, task, index)}
+              >
+                用这个
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet shownAtTime(time: string)}
+  <time class="muted time" datetime={time} title={formatFullTime(time)}>{formatTime(time)}</time>
+{/snippet}
 
 <section class="page">
   <header class="page-header wraps">
@@ -381,17 +488,26 @@
       >
         已确认
       </button>
+      <button
+        type="button"
+        aria-pressed={group === 'missed'}
+        onclick={() => setFilter({ ...currentFilter(), group: 'missed' })}
+      >
+        没找到{#if missedCount !== null && missedCount > 0}<span class="count">{missedCount}</span>{/if}
+      </button>
     </div>
-    <select
-      aria-label="分类"
-      value={category}
-      onchange={(event) => setFilter({ ...currentFilter(), category: parseCategory(event.currentTarget.value) })}
-    >
-      <option value="all">全部分类</option>
-      {#each CATEGORY_FILTERS as option (option.value)}
-        <option value={option.value}>{option.label}</option>
-      {/each}
-    </select>
+    {#if group !== 'missed'}
+      <select
+        aria-label="分类"
+        value={category}
+        onchange={(event) => setFilter({ ...currentFilter(), category: parseCategory(event.currentTarget.value) })}
+      >
+        <option value="all">全部分类</option>
+        {#each CATEGORY_FILTERS as option (option.value)}
+          <option value={option.value}>{option.label}</option>
+        {/each}
+      </select>
+    {/if}
     <form
       class="search"
       role="search"
@@ -424,9 +540,11 @@
     </div>
   {:else if isLoading}
     <p class="empty">加载中…</p>
-  {:else if items.length === 0 && errorText === null}
+  {:else if items.length + misses.length === 0 && errorText === null}
     <p class="empty">
-      {#if keyword !== '' || category !== 'all'}
+      {#if group === 'missed'}
+        {keyword === '' ? '没有查不到图标的名字' : '没有符合条件的名字'}
+      {:else if keyword !== '' || category !== 'all'}
         没有符合条件的服务
       {:else if group === 'reported'}
         没有人报图标不对，也没有在找的
@@ -437,8 +555,40 @@
       {/if}
     </p>
   {:else}
-    <p class="muted total">共 {total} 个服务</p>
+    {#if group === 'missed'}
+      <p class="muted total">共 {total} 个 · App 里查图标没找到的订阅名，不记是谁查的；指定了图标后，用户的 App 过几天重查时就有</p>
+    {:else}
+      <p class="muted total">共 {total} 个服务</p>
+    {/if}
     <ul class="list">
+      {#each misses as miss (miss.key)}
+        <li class="row">
+          <div class="body">
+            <span class="name">{miss.name}</span>
+            <p class="origin muted">查过 {miss.lookupCount} 次 · {miss.storefront.toUpperCase()}</p>
+            {@render taskBlock(miss.task, miss.name)}
+          </div>
+          <div class="side">
+            {@render shownAtTime(miss.lastSeenAt)}
+            <div class="actions">
+              <button class="btn" type="button" onclick={() => void dismiss(miss)} disabled={busyIds.includes(miss.key)}>
+                不用找
+              </button>
+              <button
+                class="btn"
+                type="button"
+                aria-expanded={openFixId === miss.key}
+                onclick={() => (openFixId = openFixId === miss.key ? null : miss.key)}
+              >
+                找图标
+              </button>
+            </div>
+          </div>
+          {#if openFixId === miss.key}
+            <FixPanel {server} item={miss} onDone={fixed} onClose={() => (openFixId = null)} />
+          {/if}
+        </li>
+      {/each}
       {#each items as item (item.id)}
         {@const label = categoryLabel(item.category)}
         {@const shownAt = shownTime(item)}
@@ -480,57 +630,19 @@
                 </span>
               {/each}
             </div>
-            {#if item.task !== null}
-              {@const task = item.task}
-              <div class="task">
-                <p class="task-status" class:failed={task.status === 'failed'}>{taskText(task)}</p>
-                {#if task.status === 'done'}
-                  <ul class="candidates">
-                    {#each task.candidates as candidate, index (index)}
-                      <li class="candidate">
-                        <img
-                          class="candidate-icon"
-                          src={iconSrc(server, candidate.iconUrl)}
-                          alt=""
-                          width="36"
-                          height="36"
-                          referrerpolicy="no-referrer"
-                        />
-                        <div class="candidate-body">
-                          <span class="name">{candidate.name}</span>
-                          <span class="muted origin">
-                            <a class="link" href={originHref(candidate)} target="_blank" rel="noreferrer">
-                              {candidate.appStoreId !== null ? `App Store（${candidate.storefront.toUpperCase()}）` : candidate.website}
-                            </a>
-                            {#if candidate.note !== null}· {candidate.note}{/if}
-                          </span>
-                        </div>
-                        <button
-                          class="btn"
-                          type="button"
-                          disabled={applyingTaskId !== null}
-                          onclick={() => void useCandidate(item, task, index)}
-                        >
-                          用这个
-                        </button>
-                      </li>
-                    {/each}
-                  </ul>
-                {/if}
-              </div>
-            {/if}
+            {@render taskBlock(item.task, item.name)}
           </div>
           <div class="side">
-            <time class="muted time" datetime={shownAt} title={formatFullTime(shownAt)}>{formatTime(shownAt)}</time>
+            {@render shownAtTime(shownAt)}
             <div class="actions">
               {#if group === 'pending'}
                 <button
                   class="btn"
                   type="button"
                   onclick={() => void confirm(item)}
-                  disabled={confirmingIds.includes(item.id)}
+                  disabled={busyIds.includes(item.id)}
                 >
-                  {confirmingIds.includes(item.id) ? '确认中…' : '确认'}
+                  {busyIds.includes(item.id) ? '确认中…' : '确认'}
                 </button>
               {/if}
               <button
@@ -549,7 +661,7 @@
         </li>
       {/each}
     </ul>
-    {#if items.length < total}
+    {#if items.length + misses.length < total}
       <div class="more">
         <button class="btn" type="button" onclick={() => void loadMore()} disabled={isLoadingMore}>
           {isLoadingMore ? '加载中…' : '加载更多'}

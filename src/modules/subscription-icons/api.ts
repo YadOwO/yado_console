@@ -5,6 +5,7 @@
  * 这里看三组：「图标不对」是用户报过错或派了 agent 去找的；「最近新增」是自动学到、还没人看过的；
  * 「已确认」是初始名单、人工指定的和看过确认的。图标不对时可以换成库里已有的、上传图片、让管理员 Mac 上的 agent 去找，
  * 或停用（App 显示分类图标）、认定没错。
+ * 另有「没找到」：App 查图标没找到的名字（不记是谁查的），可以同样换成已有的、上传、派 agent，或「不用找」。
  */
 import { AIS } from '../../lib/ai';
 import type { ServerId } from '../../lib/config';
@@ -144,6 +145,34 @@ export interface IIconPage {
   pendingCount: number;
   /** 「图标不对」一共几个服务，不受分类和关键字影响 */
   reportedCount: number;
+  /** 「没找到」一共几个名字 */
+  missedCount: number;
+}
+
+/** 「没找到」里的一个名字：App 查图标没找到的订阅名，不记是谁查的 */
+export interface IIconMiss {
+  /** 归一化后的叫法；改图标、派 agent、不用找都用它 */
+  key: string;
+  /** 最近一次查询时用户写的名字 */
+  name: string;
+  /** 最近一次查询的 App Store 地区，两位小写 */
+  storefront: string;
+  /** 查了几次 */
+  lookupCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  /** 还没处理完的找图标任务 */
+  task: IIconTask | null;
+}
+
+/** 「没找到」的一页 */
+export interface IIconMissPage {
+  /** 最近查过的在前 */
+  items: IIconMiss[];
+  /** 符合关键字的总数 */
+  total: number;
+  /** 「没找到」一共几个名字，不受关键字影响 */
+  missedCount: number;
 }
 
 /** 列表筛选条件 */
@@ -183,6 +212,27 @@ export function listIcons(server: ServerId, filter: IIconFilter): Promise<IIconP
 }
 
 /**
+ * 查一页「没找到」的名字。
+ *
+ * @param server 哪套服务器
+ * @param q 关键字：名字里包含它的；不传表示全部
+ * @param offset 跳过前几项
+ */
+export function listMisses(server: ServerId, q: string | undefined, offset: number): Promise<IIconMissPage> {
+  return request<IIconMissPage>(AIS[server], `${BASE}/misses`, { query: { q, offset, limit: PAGE_SIZE } });
+}
+
+/**
+ * 「不用找」：名字不再出现在「没找到」里，它的任务关掉。
+ *
+ * @param server 哪套服务器
+ * @param keys 名字的 key
+ */
+export function dismissMisses(server: ServerId, keys: string[]): Promise<unknown> {
+  return request<unknown>(AIS[server], `${BASE}/misses/dismiss`, { method: 'POST', body: { keys } });
+}
+
+/**
  * 确认一个服务的新叫法：只确认传入的（看到的）叫法，期间新学到的留在「最近新增」。
  *
  * @param server 哪套服务器
@@ -209,6 +259,7 @@ interface IFixResult {
 
 /**
  * 把叫法改指向库里已有的服务。改过的叫法算人工指定、确认过，报错清掉。
+ * aliasKeys 也可以是「没找到」里名字的 key（上传、用候选也一样）：给它建叫法，从「没找到」拿掉。
  *
  * @param server 哪套服务器
  * @param aliasKeys 要改的叫法
@@ -300,6 +351,20 @@ export async function createIconTask(
     body: { aliasKeys, note: note === '' ? undefined : note },
   });
   return result.taskId;
+}
+
+/**
+ * 让 agent 去认「没找到」里的名字并找图标。之前没处理完的任务会被关掉。
+ *
+ * @param server 哪套服务器
+ * @param key 名字的 key
+ * @param note 给 agent 的提示
+ */
+export function createMissTask(server: ServerId, key: string, note: string): Promise<unknown> {
+  return request<unknown>(AIS[server], `${BASE}/misses/tasks`, {
+    method: 'POST',
+    body: { key, note: note === '' ? undefined : note },
+  });
 }
 
 /**
