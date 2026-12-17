@@ -107,6 +107,8 @@ export interface IIconTask {
   error: string | null;
   createdAt: string;
   finishedAt: string | null;
+  /** 开着「自动派 agent」时自动派的；管理员手动派的为 false */
+  isAuto: boolean;
 }
 
 /** 图标库里的一个服务 */
@@ -161,6 +163,10 @@ export interface IIconMiss {
   lookupCount: number;
   firstSeenAt: string;
   lastSeenAt: string;
+  /** 最近一次有用户说图标不对的时刻（名字带了别的字，查到的图标不在库里）；只是没找到时为 null */
+  reportedAt: string | null;
+  /** 用户说不对的那个图标所属的服务；不知道或只是没找到时为 null */
+  reportedService: { id: string; name: string; iconUrl: string } | null;
   /** 还没处理完的找图标任务 */
   task: IIconTask | null;
 }
@@ -365,6 +371,40 @@ export function createMissTask(server: ServerId, key: string, note: string): Pro
     method: 'POST',
     body: { key, note: note === '' ? undefined : note },
   });
+}
+
+/** 「没找到」自动派 agent 的开关 */
+export interface IAutoTaskState {
+  /** 开着时，第一次没找到的名字自动派 agent 去找 */
+  isEnabled: boolean;
+  /** 最近一次切换的时刻；从没切换过为 null */
+  updatedAt: string | null;
+  /** 最近一次切换的管理员（Logto 用户 ID） */
+  updatedBy: string | null;
+  /** 今天（北京时间）已经自动派了几条 */
+  todayCount: number;
+  /** 每天最多自动派几条 */
+  dailyLimit: number;
+}
+
+/**
+ * 查「自动派 agent」开关；传了 isEnabled 时打开或关掉。返回之后的状态。
+ *
+ * @param server 哪套服务器
+ * @param isEnabled 不传只查
+ */
+export function requestAutoTask(server: ServerId, isEnabled?: boolean): Promise<IAutoTaskState> {
+  return request<IAutoTaskState>(AIS[server], `${BASE}/auto-task`, isEnabled === undefined ? {} : { method: 'PUT', body: { isEnabled } });
+}
+
+/**
+ * 侧栏角标的数：「图标不对」加「没找到」，都是要人处理的。
+ *
+ * @param server 哪套服务器
+ */
+export async function countIconIssues(server: ServerId): Promise<number> {
+  const page = await listIcons(server, { group: 'reported', limit: 1 });
+  return page.reportedCount + page.missedCount;
 }
 
 /**
