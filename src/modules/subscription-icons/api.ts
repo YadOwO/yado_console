@@ -163,6 +163,10 @@ export interface IIconMiss {
   lookupCount: number;
   firstSeenAt: string;
   lastSeenAt: string;
+  /** 最近一次有用户说图标不对的时刻（名字带了别的字，查到的图标不在库里）；只是没找到时为 null */
+  reportedAt: string | null;
+  /** 用户说不对的那个图标所属的服务；不知道或只是没找到时为 null */
+  reportedService: { id: string; name: string; iconUrl: string } | null;
   /** 还没处理完的找图标任务 */
   task: IIconTask | null;
 }

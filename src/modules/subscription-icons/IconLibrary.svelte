@@ -10,6 +10,8 @@
    * 「没找到」是 App 查图标没找到的订阅名（不记是谁查的），最近查过的在前：「找图标」用同一个面板（默认让 agent 去找），
    * 不是线上服务的（房租、健身房）点「不用找」。指定了图标的名字成了叫法，用户的 App 过几天重新查时就有图标。
    * 「没找到」顶上有「自动派 agent」开关（每台各一个）：开着时第一次没找到的名字自动派 agent，每天有上限，候选仍要人挑。
+   * 「没找到」里也有用户说过图标不对的名字（「格力空调」这类带了别的字、图标不在库里的），写明原来给的是哪个，
+   * 「其实没错」把名字指向原来的服务（之前说不对的用户 App 会恢复显示）。
    * 「图标不对」加「没找到」的个数同时更新侧栏角标。
    *
    * 筛选条件放在地址栏（?server=&group=&category=&q=），刷新也不丢。美国、广州的图标库各学各的，顶上切换；
@@ -35,6 +37,7 @@
     listIcons,
     listMisses,
     originHref,
+    relinkIcon,
     requestAutoTask,
     sourceLabel,
     type IAutoTaskState,
@@ -275,6 +278,13 @@
       misses = misses.filter((other) => other.key !== miss.key);
       total = Math.max(0, total - 1);
       missedCount = missedCount === null ? null : Math.max(0, missedCount - 1);
+    }
+  }
+
+  /** 用户说不对、其实没错：名字指向原来的服务 */
+  async function keepReported(miss: IIconMiss, service: { id: string; name: string }): Promise<void> {
+    if (await settle(miss.key, (target) => relinkIcon(target, [miss.key], service.id))) {
+      fixed(`「${miss.name}」用回「${service.name}」的图标`);
     }
   }
 
@@ -640,11 +650,28 @@
           <div class="body">
             <span class="name">{miss.name}</span>
             <p class="origin muted">查过 {miss.lookupCount} 次 · {miss.storefront.toUpperCase()}</p>
+            {#if miss.reportedAt !== null}
+              <p class="inline-row reported-line">
+                <span class="status status-danger">用户说图标不对</span>
+                {#if miss.reportedService !== null}
+                  <img class="candidate-icon" src={iconSrc(server, miss.reportedService.iconUrl)} alt="" width="24" height="24" referrerpolicy="no-referrer" />
+                  原来给的是「{miss.reportedService.name}」
+                {:else}
+                  原来给的图标不详
+                {/if}
+              </p>
+            {/if}
             {@render taskBlock(miss.task, miss.name)}
           </div>
           <div class="side">
             {@render shownAtTime(miss.lastSeenAt)}
             <div class="actions">
+              {#if miss.reportedService !== null}
+                {@const service = miss.reportedService}
+                <button class="btn" type="button" onclick={() => void keepReported(miss, service)} disabled={busyIds.includes(miss.key)}>
+                  其实没错
+                </button>
+              {/if}
               <button class="btn" type="button" onclick={() => void dismiss(miss)} disabled={busyIds.includes(miss.key)}>
                 不用找
               </button>
@@ -768,7 +795,8 @@
   }
 
   .total,
-  .auto-task {
+  .auto-task,
+  .reported-line {
     font-size: 13px;
   }
 
