@@ -5,6 +5,8 @@
    * 默认打开广州，地址栏 ?server=us 看美国；广州要用广州的管理员账号另外登录一次。
    * 改完先测试（文字、图片各调一次模型），通过后 10 分钟内可以发布这一份；发布过的可以退回上一版。
    * 测试用的内容各档共用，在这页上改了一直有效（按服务器分开记）。
+   *
+   * 最上面是「暂停 AI」：美国、广州各一行（不跟上面的切换走），出事时先在这里暂停，不依赖下面各档设置能不能加载出来。
    */
   import { onMount, untrack } from 'svelte';
 
@@ -24,6 +26,7 @@
     type ITier,
     type ITierSettings,
   } from './api';
+  import PauseSwitch from './PauseSwitch.svelte';
   import TierCard from './TierCard.svelte';
 
   /** 页面地址 */
@@ -241,6 +244,13 @@
       </button>
     </div>
   </header>
+
+  <section class="card form">
+    <h2>暂停 AI</h2>
+    {#each SERVERS as option (option.id)}
+      <PauseSwitch server={option.id} />
+    {/each}
+  </section>
 
   {#if errorText !== null}
     <p class="error-banner">{errorText}</p>

@@ -131,8 +131,13 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 ## 第四个功能：AI 模型
 
 各 App 的 AI 分几档（`standard` 普通、`precise` 精准，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能在这一页改。
-数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版。
+数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版；
+暂停开关调 `/v1/admin/ai/pause`。
 
+- 最上面是「暂停 AI」（`PauseSwitch.svelte`，yado_ai `GET`、`PUT /v1/admin/ai/pause`）：美国、广州各一行，不跟页头的切换走，
+  也不依赖下面各档设置能不能加载出来；广州没登录时那一行自己显示「登录广州」。每行写「正常 / 已暂停」和最近一次是谁、什么时候切的；
+  「暂停 AI」先弹窗确认（写明用户会看到什么），「恢复 AI」直接点。暂停后几秒内那台的 AI 不调模型、不扣点，
+  用户看到「AI 正在升级中，请稍后再试」。开关在打开页面时查一次，切换后换成返回的状态；别处改过要重新打开页面才看得到。
 - 默认打开广州，`?server=us` 看美国。页头写着这台用哪家：广州（`region` 为 mainland）是阿里云百炼，只能用通义千问；美国（global）是 OpenRouter。
 - 「测试用的内容」各档共用：文字测试的话、图片测试的话和一张图（默认值由 yado_ai 给，可以换成 3 MB 以内的 PNG、JPEG、WebP），
   在页面上改了一直有效，美国、广州分开记。

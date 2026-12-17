@@ -1,9 +1,11 @@
 /**
- * AI 模型的管理接口：yado_ai `/v1/admin/ai/tiers`，结构以 yado_ai 的 openapi.json 为准。
+ * AI 模型的管理接口：yado_ai `/v1/admin/ai/tiers` 和 `/v1/admin/ai/pause`，结构以 yado_ai 的 openapi.json 为准。
  *
  * 各 App 的 AI 分几档（standard 普通、precise 精准，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
  * 发布前要先拿这份 JSON 测试一次（文字记账、看图记账各调一次模型），通过后 10 分钟内可以发布这一份，JSON 改过要重新测；
  * 发布过的可以退回上一版，不用测试。
+ *
+ * 出事时可以暂停一台服务器的 AI：几秒内所有要调模型的请求都不调模型、不扣点，用户看到「AI 正在升级中，请稍后再试」。
  */
 import { AIS } from '../../lib/ai';
 import type { ServerId } from '../../lib/config';
@@ -164,4 +166,26 @@ export function publishTier(server: ServerId, tier: string, config: object): Pro
  */
 export function revertTier(server: ServerId, tier: string): Promise<ITierSettings> {
   return request<ITierSettings>(AIS[server], `${tierPath(tier)}/revert`, { method: 'POST' });
+}
+
+/** 一台服务器 AI 暂停开关的状态 */
+export interface IAiPause {
+  /** mainland 中国大陆（广州），global 海外（美国） */
+  region: ITierSettings['region'];
+  /** 是否暂停 */
+  isPaused: boolean;
+  /** 最近一次暂停或恢复的时刻；从没切换过为 null */
+  updatedAt: string | null;
+  /** 最近一次暂停或恢复的人（Logto 用户 ID）；从没切换过为 null */
+  updatedBy: string | null;
+}
+
+/**
+ * 查某套服务器的 AI 是否暂停；传了 isPaused 时改成暂停或恢复（几秒内生效，和现在一样时 yado_ai 什么都不做）。返回之后的状态。
+ *
+ * @param server 哪套服务器
+ * @param isPaused 不传只查；true 暂停，false 恢复
+ */
+export function requestAiPause(server: ServerId, isPaused?: boolean): Promise<IAiPause> {
+  return request<IAiPause>(AIS[server], '/v1/admin/ai/pause', isPaused === undefined ? {} : { method: 'PUT', body: { isPaused } });
 }
