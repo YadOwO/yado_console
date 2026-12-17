@@ -5,7 +5,7 @@
  * 错误码与提示沿用后端的 { code, message }。
  */
 import { getAccessToken } from './auth';
-import type { ServerId } from './config';
+import { IS_LOCAL_AGENTD, type ServerId } from './config';
 
 /** 一个后端：在哪套服务器、地址与它在 Logto 中的 API 资源标识 */
 export interface IBackend {
@@ -82,15 +82,18 @@ export async function request<T>(backend: IBackend, path: string, options: IRequ
     }
   }
 
-  let token: string;
-  try {
-    token = await getAccessToken(backend.server, backend.resource);
-  } catch {
-    // refresh token 过期或被吊销时 SDK 会抛错，统一按登录失效处理
-    throw new ApiError(401, 'TOKEN_UNAVAILABLE', '登录已失效，请重新登录');
+  const headers: Record<string, string> = {};
+  // 本机版直接连打开页面的 agentd，不登录、不带 token
+  if (!IS_LOCAL_AGENTD) {
+    let token: string;
+    try {
+      token = await getAccessToken(backend.server, backend.resource);
+    } catch {
+      // refresh token 过期或被吊销时 SDK 会抛错，统一按登录失效处理
+      throw new ApiError(401, 'TOKEN_UNAVAILABLE', '登录已失效，请重新登录');
+    }
+    headers.Authorization = `Bearer ${token}`;
   }
-
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }

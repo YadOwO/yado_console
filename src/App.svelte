@@ -4,6 +4,7 @@
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
    * 登录和管理员校验只看美国；意见反馈、订阅图标、AI 模型页可以切到广州，侧栏的待处理数是两套加起来的。
+   * 本机版（由 agentd 提供）不登录，侧栏只有 Agent，也没有账号栏。
    */
   import { onMount, untrack } from 'svelte';
 
@@ -24,7 +25,7 @@
     signIn,
     signOut,
   } from './lib/auth';
-  import { IS_AUTH_DEV_BYPASS, LOGTO_APP_ID } from './lib/config';
+  import { IS_AUTH_DEV_BYPASS, IS_LOCAL_AGENTD, LOGTO_APP_ID } from './lib/config';
   import { errorMessage, isUnauthorized } from './lib/http';
   import { pollWhileVisible } from './lib/poll';
   import { current, handleLinkClick, matchRoute, navigate, setScrollReader } from './lib/router.svelte';
@@ -54,6 +55,9 @@
   /** 页面滚动容器；新打开的页面回到顶部，按「返回」回来的恢复离开时的位置 */
   let main = $state<HTMLElement>();
 
+  /** 页面名：本机版叫「本机 agentd」，和线上的管理端区分开 */
+  const APP_TITLE = IS_LOCAL_AGENTD ? '本机 agentd' : '芽豆管理端';
+
   /** 侧栏角标多久自己刷新一次；在 Agent 页面时待办数还会跟着总览更新，这里只是兜底 */
   const STATUS_REFRESH_INTERVAL_MS = 60_000;
 
@@ -70,6 +74,16 @@
   /** 处理登录回调，确认已登录且是管理员 */
   async function boot(): Promise<void> {
     phase = { kind: 'loading' };
+    if (IS_LOCAL_AGENTD) {
+      // 本机版不登录：能从 agentd 读到角标就进页面
+      try {
+        await refreshAdminStatus();
+        phase = { kind: 'ready' };
+      } catch (error) {
+        phase = { kind: 'error', message: errorMessage(error) };
+      }
+      return;
+    }
     if (!IS_AUTH_DEV_BYPASS && LOGTO_APP_ID === '') {
       phase = { kind: 'error', message: '未配置 Logto App ID（VITE_LOGTO_APP_ID）' };
       return;
@@ -101,6 +115,7 @@
   }
 
   onMount(() => {
+    document.title = APP_TITLE;
     void boot();
     setScrollReader(() => main?.scrollTop ?? 0);
     // 回到页面时刷新待处理数；页面一直开着时每分钟刷一次，有新反馈、新待办不用手动刷新才看得到
@@ -125,47 +140,49 @@
     <nav class="sidebar" aria-label="主导航">
       <a class="brand" href="/">
         <img src="/favicon.svg" alt="" width="22" height="22" />
-        <span>芽豆管理端</span>
+        <span>{APP_TITLE}</span>
       </a>
       <div class="nav">
-        <a
-          class="nav-item"
-          href="/feedback"
-          aria-current={route.name === 'tickets' || route.name === 'conversation' ? 'page' : undefined}
-        >
-          <span class="nav-label">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L5.5 20v-4H7a2.5 2.5 0 0 1-2.5-2.5z" stroke-linejoin="round" />
-            </svg>
-            <span>意见反馈</span>
-          </span>
-          {#if pendingCount > 0}
-            <span class="badge" aria-label="{pendingCount} 条待处理">{pendingCount}</span>
-          {/if}
-        </a>
-        <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
-          <span class="nav-label">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
-              <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
-              <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
-              <rect x="13" y="13" width="6.5" height="6.5" rx="1.8" />
-            </svg>
-            <span>订阅图标</span>
-          </span>
-          {#if iconIssueCount > 0}
-            <span class="badge" aria-label="{iconIssueCount} 个要处理">{iconIssueCount}</span>
-          {/if}
-        </a>
-        <a class="nav-item" href="/ai-model" aria-current={route.name === 'aiModel' ? 'page' : undefined}>
-          <span class="nav-label">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <rect x="7" y="7" width="10" height="10" rx="2" />
-              <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" stroke-linecap="round" />
-            </svg>
-            <span>AI 模型</span>
-          </span>
-        </a>
+        {#if !IS_LOCAL_AGENTD}
+          <a
+            class="nav-item"
+            href="/feedback"
+            aria-current={route.name === 'tickets' || route.name === 'conversation' ? 'page' : undefined}
+          >
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L5.5 20v-4H7a2.5 2.5 0 0 1-2.5-2.5z" stroke-linejoin="round" />
+              </svg>
+              <span>意见反馈</span>
+            </span>
+            {#if pendingCount > 0}
+              <span class="badge" aria-label="{pendingCount} 条待处理">{pendingCount}</span>
+            {/if}
+          </a>
+          <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
+                <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
+                <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
+                <rect x="13" y="13" width="6.5" height="6.5" rx="1.8" />
+              </svg>
+              <span>订阅图标</span>
+            </span>
+            {#if iconIssueCount > 0}
+              <span class="badge" aria-label="{iconIssueCount} 个要处理">{iconIssueCount}</span>
+            {/if}
+          </a>
+          <a class="nav-item" href="/ai-model" aria-current={route.name === 'aiModel' ? 'page' : undefined}>
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="7" y="7" width="10" height="10" rx="2" />
+                <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" stroke-linecap="round" />
+              </svg>
+              <span>AI 模型</span>
+            </span>
+          </a>
+        {/if}
         <a class="nav-item" href="/agents" aria-current={isAgentPage ? 'page' : undefined}>
           <span class="nav-label">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -179,11 +196,13 @@
           {/if}
         </a>
       </div>
-      <div class="account">
-        <span class="avatar" aria-hidden="true">{accountInitial}</span>
-        <span class="account-name" title={displayName}>{displayName}</span>
-        <button class="btn" type="button" onclick={() => void signOut()}>退出</button>
-      </div>
+      {#if !IS_LOCAL_AGENTD}
+        <div class="account">
+          <span class="avatar" aria-hidden="true">{accountInitial}</span>
+          <span class="account-name" title={displayName}>{displayName}</span>
+          <button class="btn" type="button" onclick={() => void signOut()}>退出</button>
+        </div>
+      {/if}
     </nav>
     <main class="main" bind:this={main}>
       {#if route.name === 'tickets'}
@@ -215,16 +234,20 @@
           <AgentFlow flowType={route.flowType} />
         {/key}
       {:else}
-        <p class="empty">页面不存在，<a class="link" href="/feedback">回到意见反馈</a></p>
+        {#if IS_LOCAL_AGENTD}
+          <p class="empty">页面不存在，<a class="link" href="/agents">回到 Agent 总览</a></p>
+        {:else}
+          <p class="empty">页面不存在，<a class="link" href="/feedback">回到意见反馈</a></p>
+        {/if}
       {/if}
     </main>
   </div>
 {:else}
   <div class="gate">
     <img src="/favicon.svg" alt="" width="56" height="56" />
-    <h1>芽豆管理端</h1>
+    <h1>{APP_TITLE}</h1>
     {#if phase.kind === 'loading'}
-      <p class="muted">正在确认登录状态…</p>
+      <p class="muted">{IS_LOCAL_AGENTD ? '正在连接本机 agentd…' : '正在确认登录状态…'}</p>
     {:else if phase.kind === 'signedOut'}
       <p class="muted">使用管理员账号登录</p>
       <button class="btn btn-primary" type="button" onclick={() => void signIn()}>登录</button>
@@ -235,7 +258,9 @@
       <p class="error-banner">{phase.message}</p>
       <div class="gate-actions">
         <button class="btn" type="button" onclick={() => void boot()}>重试</button>
-        <button class="btn" type="button" onclick={() => void signIn()}>重新登录</button>
+        {#if !IS_LOCAL_AGENTD}
+          <button class="btn" type="button" onclick={() => void signIn()}>重新登录</button>
+        {/if}
       </div>
     {/if}
   </div>

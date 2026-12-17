@@ -4,12 +4,15 @@
  * 美国、广州各有一个 yado_hub，数据互不相通。各功能的管理接口写在 modules/<功能>/api.ts 里：
  * 意见反馈按所选服务器经 HUBS 发请求，Agent 只在美国，经 HUB 发请求。
  */
-import { CN_HUB_API, HUB_API, HUB_RESOURCE, type ServerId } from './config';
+import { CN_HUB_API, HUB_API, HUB_RESOURCE, IS_LOCAL_AGENTD, type ServerId } from './config';
 import { request, type IBackend } from './http';
 
-/** 两套服务器的 yado_hub；广州的 API 资源标识是从美国复制过去的，和美国相同 */
+/**
+ * 两套服务器的 yado_hub；广州的 API 资源标识是从美国复制过去的，和美国相同。
+ * 本机版的「美国」换成打开页面的 agentd：它提供和 hub 同名同结构的 Agent 接口。
+ */
 export const HUBS: Record<ServerId, IBackend> = {
-  us: { server: 'us', baseUrl: HUB_API, resource: HUB_RESOURCE },
+  us: { server: 'us', baseUrl: IS_LOCAL_AGENTD ? location.origin : HUB_API, resource: HUB_RESOURCE },
   cn: { server: 'cn', baseUrl: CN_HUB_API, resource: HUB_RESOURCE },
 };
 

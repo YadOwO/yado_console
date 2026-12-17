@@ -90,6 +90,13 @@ export function serverName(id: ServerId): string {
   return SERVERS.find((server) => server.id === id)?.name ?? id;
 }
 
+/**
+ * 本机版：由 Mac 上的 agentd 在它自己的端口上提供（pnpm build:local 打进 dist-local，agentd 读这个目录），
+ * 只有 Agent 页面，不登录，接口直接发给打开页面的 agentd，操作当场执行，不经过 hub。
+ * 构建时定死；线上版里恒为 false，相关分支会被整段删掉。
+ */
+export const IS_LOCAL_AGENTD: boolean = import.meta.env.VITE_LOCAL_AGENTD === 'true';
+
 /** 本地开发跳过登录：只在 pnpm dev 下生效，生产构建里恒为 false，相关分支会被整段删掉 */
 export const IS_AUTH_DEV_BYPASS: boolean = import.meta.env.DEV && import.meta.env.VITE_AUTH_DEV_BYPASS === 'true';
 

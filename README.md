@@ -17,6 +17,7 @@ pnpm install
 pnpm dev        # http://localhost:5175
 pnpm check      # 类型检查
 pnpm build      # 构建并检查体积预算
+pnpm build:local  # 打本机版到 dist-local，由 agentd 在 http://127.0.0.1:7792/agents 提供
 ```
 
 两种用法：

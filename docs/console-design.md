@@ -79,6 +79,14 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 - 运行详情的「返回」退回上一页（待办、流程页、运行记录都行），滚动位置和筛选都在；直接打开详情页时才是「运行记录」。
   运行记录页记着上次的列表（含翻过的页），返回时先原样显示，再刷新最新一页。
 
+### 本机版
+
+同一套 Agent 页面还能打成「本机版」，由 Mac 上的 agentd 自己提供：`pnpm build:local` 打进 `dist-local`，浏览器打开 `http://127.0.0.1:7792/agents`。
+
+- 构建时 `VITE_LOCAL_AGENTD=true`（`IS_LOCAL_AGENTD`）：不登录，侧栏只有 Agent、没有账号栏，`HUB` 换成打开页面的 agentd（`location.origin`），请求不带 token。
+- agentd 提供和 hub 同名同结构的 `/v1/admin/agents/*`，所以 Agent 页面的代码一行不用改；指令当场执行完才返回，页面拿到的就是结果。
+- 线上版里 `IS_LOCAL_AGENTD` 恒为 false，本机版的分支被整段删掉，不占体积。本机版不检查体积预算（和线上版只差这几个分支）。
+
 ### 共用的部分
 
 写新页面先用现成的，不要再抄一份。各页面的 `<style>` 只写自己独有的样式。

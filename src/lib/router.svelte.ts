@@ -7,6 +7,7 @@
  * 每条历史记录上记着离开时的滚动位置，按浏览器的后退或页面上的「返回」回来时恢复，不用重新找刚才看到哪。
  */
 import { CALLBACK_PATH } from './auth';
+import { IS_LOCAL_AGENTD } from './config';
 
 /**
  * 当前地址；pathname 与 search 变化时，读取它的页面会重新渲染。
@@ -83,6 +84,10 @@ const AGENT_PAGES: Record<string, Route> = {
 
 /** 按路径匹配页面 */
 export function matchRoute(path: string): Route {
+  // 本机版只有 Agent 页面，首页就是 Agent 总览
+  if (IS_LOCAL_AGENTD && path === '/') {
+    return { name: 'agents' };
+  }
   if (path === '/' || path === '/feedback') {
     return { name: 'tickets' };
   }

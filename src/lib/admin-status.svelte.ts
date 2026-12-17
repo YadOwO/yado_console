@@ -6,7 +6,7 @@
  */
 import { countIconIssues } from '../modules/subscription-icons/api';
 import { isAuthenticated } from './auth';
-import { isServerId, SERVERS, type ServerId } from './config';
+import { IS_LOCAL_AGENTD, isServerId, SERVERS, type ServerId } from './config';
 import { fetchAdminStatus, type IAdminStatus } from './hub';
 
 /**
@@ -24,6 +24,10 @@ export const iconIssues = $state<Partial<Record<ServerId, number>>>({});
 
 /** 重新查各套服务器订阅图标要处理的个数；没登录的不查，失败的去掉，不抛错 */
 export async function refreshIconIssues(): Promise<void> {
+  // 本机版只有 Agent，没有订阅图标页
+  if (IS_LOCAL_AGENTD) {
+    return;
+  }
   await Promise.all(
     SERVERS.map(async ({ id }) => {
       try {
@@ -53,6 +57,10 @@ export async function refreshAdminStatus(): Promise<IAdminStatus> {
 
 /** 重新查询广州的待处理反馈单数；没登录广州时不发请求，失败时清空，不抛错 */
 export async function refreshCnPendingCount(): Promise<void> {
+  // 本机版只有 Agent，没有广州
+  if (IS_LOCAL_AGENTD) {
+    return;
+  }
   try {
     // dev 没有广州，不能拿线上广州的数
     if (!isServerId('cn') || !(await isAuthenticated('cn'))) {

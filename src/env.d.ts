@@ -19,6 +19,8 @@ interface ImportMetaEnv {
   readonly VITE_CN_AI_API?: string;
   /** 为 'true' 时跳过登录，仅 pnpm dev 下生效 */
   readonly VITE_AUTH_DEV_BYPASS?: string;
+  /** 为 'true' 时打成本机版：由 agentd 提供，只有 Agent 页面、不登录（pnpm build:local） */
+  readonly VITE_LOCAL_AGENTD?: string;
 }
 
 interface ImportMeta {
