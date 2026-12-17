@@ -2,9 +2,11 @@
  * 管理入口状态的共享副本：侧栏的待处理角标读它，列表页和对话页在数据变化后刷新它。
  *
  * 美国的状态决定能不能进管理端；广州只在登录过广州后查它的待处理反馈单数，查不到不影响使用。
+ * 订阅图标的角标是「图标不对」加「没找到」的个数，两台加起来；同样只在登录过广州后查广州的。
  */
+import { countIconIssues } from '../modules/subscription-icons/api';
 import { isAuthenticated } from './auth';
-import { isServerId, type ServerId } from './config';
+import { isServerId, SERVERS, type ServerId } from './config';
 import { fetchAdminStatus, type IAdminStatus } from './hub';
 
 /**
@@ -16,6 +18,26 @@ export const adminStatus = $state<{ value: IAdminStatus | null; cnPendingTicketC
   value: null,
   cnPendingTicketCount: null,
 });
+
+/** 每套服务器订阅图标要处理的个数；没登录、查不到时没有这一项 */
+export const iconIssues = $state<Partial<Record<ServerId, number>>>({});
+
+/** 重新查各套服务器订阅图标要处理的个数；没登录的不查，失败的去掉，不抛错 */
+export async function refreshIconIssues(): Promise<void> {
+  await Promise.all(
+    SERVERS.map(async ({ id }) => {
+      try {
+        if (await isAuthenticated(id)) {
+          iconIssues[id] = await countIconIssues(id);
+          return;
+        }
+      } catch {
+        // 角标下次还会刷
+      }
+      delete iconIssues[id];
+    }),
+  );
+}
 
 /** 某套服务器的待处理反馈单数；美国还没查到、广州没登录或查不到时为 null */
 export function pendingCountOf(server: ServerId): number | null {
@@ -48,4 +70,5 @@ export async function refreshCnPendingCount(): Promise<void> {
 export function refreshBadges(): void {
   refreshAdminStatus().catch(() => undefined);
   void refreshCnPendingCount();
+  void refreshIconIssues();
 }

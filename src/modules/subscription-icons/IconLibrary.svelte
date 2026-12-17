@@ -9,12 +9,15 @@
    * agent 找到的候选显示在那一行，点「用这个」才生效；有任务在排队或在找时每 15 秒自动刷新一次。
    * 「没找到」是 App 查图标没找到的订阅名（不记是谁查的），最近查过的在前：「找图标」用同一个面板（默认让 agent 去找），
    * 不是线上服务的（房租、健身房）点「不用找」。指定了图标的名字成了叫法，用户的 App 过几天重新查时就有图标。
+   * 「没找到」顶上有「自动派 agent」开关（每台各一个）：开着时第一次没找到的名字自动派 agent，每天有上限，候选仍要人挑。
+   * 「图标不对」加「没找到」的个数同时更新侧栏角标。
    *
    * 筛选条件放在地址栏（?server=&group=&category=&q=），刷新也不丢。美国、广州的图标库各学各的，顶上切换；
    * 广州要用广州的管理员账号另外登录一次。接入这一页之前登录的，要重新登录一次才能取到 yado_ai 的 token。
    */
   import { onMount, untrack } from 'svelte';
 
+  import { iconIssues } from '../../lib/admin-status.svelte';
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { HAS_SERVER_SWITCH, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
@@ -32,7 +35,9 @@
     listIcons,
     listMisses,
     originHref,
+    requestAutoTask,
     sourceLabel,
+    type IAutoTaskState,
     type IconCategoryFilter,
     type IconGroup,
     type IIconMiss,
@@ -89,6 +94,10 @@
   let noticeText = $state<string | null>(null);
   /** 图标加载失败的图片地址：换成灰块，不显示破图；换了新地址就重新显示 */
   let brokenIconSrcs = $state<string[]>([]);
+  /** 「自动派 agent」开关（在「没找到」组时查）；还没查到时为 null */
+  let autoTask = $state<IAutoTaskState | null>(null);
+  /** 正在切换「自动派 agent」 */
+  let isSwitchingAuto = $state(false);
   /** 每次从第一页加载时递增；筛选切换后丢弃旧请求的结果 */
   let loadVersion = 0;
 
@@ -300,8 +309,35 @@
     }
   }
 
-  /** 任务状态的说明 */
+  /**
+   * 查「自动派 agent」开关，或打开、关掉后换上返回的状态；出错显示在页面上。
+   *
+   * @param isEnabled 不传只查
+   */
+  async function runAutoTask(isEnabled?: boolean): Promise<void> {
+    const target = server;
+    isSwitchingAuto = true;
+    try {
+      const state = await requestAutoTask(target, isEnabled);
+      if (target === server) {
+        autoTask = state;
+      }
+    } catch (error) {
+      if (isEnabled !== undefined) {
+        errorText = describeAiError(error, target);
+      }
+    } finally {
+      isSwitchingAuto = false;
+    }
+  }
+
+  /** 任务状态的说明；自动派的前面写明 */
   function taskText(task: IIconTask): string {
+    return (task.isAuto ? '自动派 · ' : '') + taskStatusText(task);
+  }
+
+  /** 任务状态本身的说明 */
+  function taskStatusText(task: IIconTask): string {
     switch (task.status) {
       case 'queued':
         return '已交给 agent，等 Air 来领';
@@ -369,6 +405,22 @@
     pendingCount = null;
     reportedCount = null;
     missedCount = null;
+  });
+
+  // 两个数都有时更新侧栏角标（这一套服务器的「图标不对」加「没找到」）；写在上面清空数字的 effect 之后
+  $effect(() => {
+    if (reportedCount !== null && missedCount !== null) {
+      iconIssues[untrack(() => server)] = reportedCount + missedCount;
+    }
+  });
+
+  // 在「没找到」组时查这台的「自动派 agent」开关
+  $effect(() => {
+    void server;
+    autoTask = null;
+    if (group === 'missed') {
+      untrack(() => void runAutoTask());
+    }
   });
 
   // 切换服务器、分组时收起面板、清掉提示
@@ -532,6 +584,23 @@
     <p class="ok-banner">{noticeText}</p>
   {/if}
 
+  {#if group === 'missed' && autoTask !== null}
+    <div class="inline-row auto-task">
+      <strong>自动派 agent</strong>
+      <span class="status" class:status-resolved={autoTask.isEnabled} class:status-neutral={!autoTask.isEnabled}>
+        {autoTask.isEnabled ? '开着' : '关着'}
+      </span>
+      <button class="btn" type="button" disabled={isSwitchingAuto} onclick={() => void runAutoTask(!autoTask?.isEnabled)}>
+        {autoTask.isEnabled ? '关掉' : '打开'}
+      </button>
+      <span class="muted">
+        新出现的名字自动交给 agent 找，候选仍要你挑 · 今天 {autoTask.todayCount}/{autoTask.dailyLimit}
+        {#if autoTask.updatedAt !== null}· {formatTime(autoTask.updatedAt)} {autoTask.isEnabled ? '打开' : '关掉'}，操作人
+          <span class="mono">{autoTask.updatedBy}</span>{/if}
+      </span>
+    </div>
+  {/if}
+
   {#if needsSignIn}
     <div class="empty sign-in">
       <p>
@@ -561,7 +630,7 @@
     </p>
   {:else}
     {#if group === 'missed'}
-      <p class="muted total">共 {total} 个 · App 里查图标没找到的订阅名，不记是谁查的；指定了图标后，用户的 App 过几天重查时就有</p>
+      <p class="muted total">共 {total} 个 · App 里查图标没找到的订阅名，不记是谁查的；指定了图标后，用户的 App 1 天内重查时就有</p>
     {:else}
       <p class="muted total">共 {total} 个服务</p>
     {/if}
@@ -698,7 +767,8 @@
     width: 100%;
   }
 
-  .total {
+  .total,
+  .auto-task {
     font-size: 13px;
   }
 

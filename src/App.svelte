@@ -9,10 +9,12 @@
 
   import {
     adminStatus,
+    iconIssues,
     pendingCountOf,
     refreshAdminStatus,
     refreshBadges,
     refreshCnPendingCount,
+    refreshIconIssues,
   } from './lib/admin-status.svelte';
   import {
     continuePendingSignOut,
@@ -59,6 +61,8 @@
   /** 美国和广州加起来的待处理反馈单数；没登录广州时只算美国 */
   const pendingCount = $derived((pendingCountOf('us') ?? 0) + (pendingCountOf('cn') ?? 0));
   const agentInboxCount = $derived(adminStatus.value?.agentInboxCount ?? 0);
+  /** 订阅图标「图标不对」加「没找到」，美国和广州加起来 */
+  const iconIssueCount = $derived(Object.values(iconIssues).reduce((sum, count) => sum + count, 0));
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */
   const accountInitial = $derived(displayName.trim().slice(0, 1).toUpperCase());
@@ -84,6 +88,7 @@
       }
       const status = await refreshAdminStatus();
       void refreshCnPendingCount();
+      void refreshIconIssues();
       displayName = await getDisplayName();
       phase = status.isAdmin ? { kind: 'ready' } : { kind: 'forbidden' };
     } catch (error) {
@@ -148,6 +153,9 @@
             </svg>
             <span>订阅图标</span>
           </span>
+          {#if iconIssueCount > 0}
+            <span class="badge" aria-label="{iconIssueCount} 个要处理">{iconIssueCount}</span>
+          {/if}
         </a>
         <a class="nav-item" href="/ai-model" aria-current={route.name === 'aiModel' ? 'page' : undefined}>
           <span class="nav-label">
