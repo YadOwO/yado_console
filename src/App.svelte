@@ -25,7 +25,7 @@
     signIn,
     signOut,
   } from './lib/auth';
-  import { IS_AUTH_DEV_BYPASS, IS_LOCAL_AGENTD, LOGTO_APP_ID } from './lib/config';
+  import { IS_AUTH_DEV_BYPASS, IS_LOCAL_AGENTD, LOGTO_APP_ID, SERVERS, type ServerId } from './lib/config';
   import { errorMessage, isUnauthorized } from './lib/http';
   import { pollWhileVisible } from './lib/poll';
   import { current, handleLinkClick, matchRoute, navigate, setScrollReader } from './lib/router.svelte';
@@ -57,6 +57,13 @@
 
   /** 页面名：本机版叫「本机 agentd」，和线上的管理端区分开 */
   const APP_TITLE = IS_LOCAL_AGENTD ? '本机 agentd' : '芽豆管理端';
+
+  /** 侧栏底部的 Logto 管理后台直达入口（仅线上版显示；dev 的后台不对外，本机版无登录） */
+  const LOGTO_ADMIN_LINKS: readonly { id: ServerId; name: string; url: string }[] = IS_LOCAL_AGENTD
+    ? []
+    : SERVERS.flatMap((server) =>
+        server.logtoAdminUrl === null ? [] : [{ id: server.id, name: server.name, url: server.logtoAdminUrl }],
+      );
 
   /** 侧栏角标多久自己刷新一次；在 Agent 页面时待办数还会跟着总览更新，这里只是兜底 */
   const STATUS_REFRESH_INTERVAL_MS = 60_000;
@@ -195,6 +202,21 @@
             <span class="badge" aria-label="{agentInboxCount} 条待办">{agentInboxCount}</span>
           {/if}
         </a>
+        {#if LOGTO_ADMIN_LINKS.length > 0}
+          <div class="ext-links" aria-label="Logto 管理后台">
+            <span class="ext-label">Logto</span>
+            <div class="ext-list">
+              {#each LOGTO_ADMIN_LINKS as link (link.id)}
+                <a class="ext-link" href={link.url} target="_blank" rel="noopener noreferrer" title="打开{link.name} Logto 后台">
+                  <span>{link.name}</span>
+                  <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M5.5 4.5h6v6M11.2 4.8L4.5 11.5" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
       {#if !IS_LOCAL_AGENTD}
         <div class="account">
@@ -340,6 +362,55 @@
     opacity: 1;
   }
 
+  .ext-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding: 10px 8px 0;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .ext-label {
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+
+  .ext-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ext-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    color: var(--muted);
+    white-space: nowrap;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .ext-link:hover {
+    background: var(--surface-sunken);
+    color: var(--fg);
+  }
+
+  .ext-link:focus-visible {
+    outline: 2px solid var(--field-focus);
+    outline-offset: 1px;
+  }
+
+  .ext-link svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+
   .account {
     display: flex;
     align-items: center;
@@ -450,6 +521,15 @@
 
     .nav-label {
       gap: 6px;
+    }
+
+    .ext-links {
+      flex-shrink: 0;
+      gap: 4px;
+      margin-top: 0;
+      margin-left: 4px;
+      padding: 0 0 0 8px;
+      border-left: 1px solid var(--line);
     }
 
     .account {

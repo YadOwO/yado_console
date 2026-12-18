@@ -5,6 +5,8 @@
 interface ImportMetaEnv {
   /** 统一登录（Logto）地址 */
   readonly VITE_LOGTO_ENDPOINT?: string;
+  /** 美国那套的 Logto 管理后台地址（仅线上版使用，dev 后台不对外） */
+  readonly VITE_LOGTO_ADMIN_URL?: string;
   /** Logto 后台「芽豆管理端」单页应用的 App ID */
   readonly VITE_LOGTO_APP_ID?: string;
   /** yado_hub 地址 */
@@ -13,6 +15,8 @@ interface ImportMetaEnv {
   readonly VITE_AI_API?: string;
   /** 广州那套的统一登录（Logto）地址 */
   readonly VITE_CN_LOGTO_ENDPOINT?: string;
+  /** 广州那套的 Logto 管理后台地址（仅线上版使用） */
+  readonly VITE_CN_LOGTO_ADMIN_URL?: string;
   /** 广州那套的 yado_hub 地址 */
   readonly VITE_CN_HUB_API?: string;
   /** 广州那套的 yado_ai 地址 */

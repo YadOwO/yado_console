@@ -38,6 +38,16 @@ export const CN_HUB_API: string = IS_DEV_ENV ? HUB_API : (import.meta.env.VITE_C
 /** 广州那套的 yado_ai 地址；dev 里和 dev 自己的一样（下同），保证 dev 管理端连不到线上 */
 export const CN_AI_API: string = IS_DEV_ENV ? AI_API : (import.meta.env.VITE_CN_AI_API ?? 'https://cn-ai-api.yado1225.top');
 
+/** 美国那套的 Logto 管理后台地址；dev 的后台只绑在 mini 本机，不对外 */
+export const LOGTO_ADMIN_URL: string | null = IS_DEV_ENV
+  ? null
+  : (import.meta.env.VITE_LOGTO_ADMIN_URL?.trim() || 'https://admin.yado1225.top');
+
+/** 广州那套的 Logto 管理后台地址；dev 环境不提供 */
+export const CN_LOGTO_ADMIN_URL: string | null = IS_DEV_ENV
+  ? null
+  : (import.meta.env.VITE_CN_LOGTO_ADMIN_URL?.trim() || 'https://cn-admin.yado1225.top');
+
 /**
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
  *
@@ -45,23 +55,25 @@ export const CN_AI_API: string = IS_DEV_ENV ? AI_API : (import.meta.env.VITE_CN_
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
 const ALL_SERVERS = [
-  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT },
-  { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT },
+  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT, logtoAdminUrl: LOGTO_ADMIN_URL },
+  { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT, logtoAdminUrl: CN_LOGTO_ADMIN_URL },
 ] as const;
 
 /** 服务器代号：us 美国，cn 广州 */
 export type ServerId = (typeof ALL_SERVERS)[number]['id'];
 
-/** 一套服务器：代号、显示名、Logto 地址 */
+/** 一套服务器：代号、显示名、Logto 地址与管理后台地址 */
 export interface IServer {
   id: ServerId;
   name: string;
   logtoEndpoint: string;
+  /** Logto 管理后台地址；不对外（如 dev）时为 null */
+  logtoAdminUrl: string | null;
 }
 
 /** 这个管理端能连的服务器：线上是美国、广州两套；dev 只有 dev 自己一套（代号沿用 us），界面上叫 dev，也不显示切换 */
 export const SERVERS: readonly IServer[] = IS_DEV_ENV
-  ? [{ id: 'us', name: 'dev', logtoEndpoint: LOGTO_ENDPOINT }]
+  ? [{ id: 'us', name: 'dev', logtoEndpoint: LOGTO_ENDPOINT, logtoAdminUrl: null }]
   : ALL_SERVERS;
 
 /** 是否有多套服务器可以切换；dev 只有一套，页面不显示「美国 / 广州」切换 */
