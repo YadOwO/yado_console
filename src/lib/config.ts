@@ -41,12 +41,12 @@ export const CN_AI_API: string = IS_DEV_ENV ? AI_API : (import.meta.env.VITE_CN_
 /** 美国那套的 Logto 管理后台地址；dev 的后台只绑在 mini 本机，不对外 */
 export const LOGTO_ADMIN_URL: string | null = IS_DEV_ENV
   ? null
-  : (import.meta.env.VITE_LOGTO_ADMIN_URL?.trim() || 'https://admin.yado1225.top');
+  : (import.meta.env.VITE_LOGTO_ADMIN_URL?.trim() || 'https://admin.yado1225.top/console');
 
 /** 广州那套的 Logto 管理后台地址；dev 环境不提供 */
 export const CN_LOGTO_ADMIN_URL: string | null = IS_DEV_ENV
   ? null
-  : (import.meta.env.VITE_CN_LOGTO_ADMIN_URL?.trim() || 'https://cn-admin.yado1225.top');
+  : (import.meta.env.VITE_CN_LOGTO_ADMIN_URL?.trim() || 'https://cn-admin.yado1225.top/console');
 
 /**
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
