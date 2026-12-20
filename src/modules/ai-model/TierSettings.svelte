@@ -13,10 +13,11 @@
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { HAS_SERVER_SWITCH, IS_DEV_ENV, isServerId, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { IS_DEV_ENV, isServerId, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { readAsDataUrl } from '../../lib/file';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
+  import ServerSwitch from '../../lib/ServerSwitch.svelte';
   import {
     fetchTierSettings,
     PROBE_IMAGE_MAX_BYTES,
@@ -230,15 +231,7 @@
       {/if}
     </div>
     <div class="filters">
-      {#if HAS_SERVER_SWITCH}
-        <div class="segmented" role="group" aria-label="服务器">
-          {#each SERVERS as option (option.id)}
-            <button type="button" aria-pressed={server === option.id} onclick={() => setServer(option.id)}>
-              {option.name}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <ServerSwitch {server} onSelect={setServer} />
       <button class="btn" type="button" onclick={() => void reload(settings !== null)} disabled={isLoading || isRefreshing}>
         {isRefreshing ? '刷新中…' : '刷新'}
       </button>

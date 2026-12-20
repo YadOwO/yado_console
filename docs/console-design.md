@@ -103,6 +103,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
 | 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
 | 两套服务器 | `lib/config.ts` 的 `SERVERS`、`parseServer`，`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]`；`parseServer` 读地址栏 ?server=，可传缺省服务器 |
+| 服务器切换 | `lib/ServerSwitch.svelte` | 美国 / 广州切换按钮（只有一套服务器时不显示），可传 `badge` 在名字后加角标 |
 | yado_ai 的错误说明 | `lib/ai.ts` 的 `describeAiError` | 不在某台 yado_ai 管理员名单里时说清楚改哪台，其他错误用后端的提示 |
 | 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
 | 读本地文件 | `lib/file.ts` 的 `readAsDataUrl` | 把选的文件读成 data: 地址（上传图标、换测试图片） |

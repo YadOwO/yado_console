@@ -428,3 +428,12 @@ export function originHref(service: Pick<IIconService, 'appStoreId' | 'storefron
   }
   return `https://${service.website ?? ''}`;
 }
+
+/**
+ * 图标从哪来的文字：App Store 的服务写「App Store（地区）」，官网的服务写官网。
+ *
+ * @param service 服务
+ */
+export function originLabel(service: Pick<IIconService, 'appStoreId' | 'storefront' | 'website'>): string | null {
+  return service.appStoreId !== null ? `App Store（${service.storefront.toUpperCase()}）` : service.website;
+}

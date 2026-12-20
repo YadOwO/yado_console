@@ -22,10 +22,11 @@
   import { iconIssues } from '../../lib/admin-status.svelte';
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
-  import { HAS_SERVER_SWITCH, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { parseServer, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
+  import ServerSwitch from '../../lib/ServerSwitch.svelte';
   import {
     applyCandidate,
     CATEGORY_FILTERS,
@@ -37,6 +38,7 @@
     listIcons,
     listMisses,
     originHref,
+    originLabel,
     relinkIcon,
     requestAutoTask,
     sourceLabel,
@@ -478,7 +480,7 @@
                 <span class="name">{candidate.name}</span>
                 <span class="muted origin">
                   <a class="link" href={originHref(candidate)} target="_blank" rel="noreferrer">
-                    {candidate.appStoreId !== null ? `App Store（${candidate.storefront.toUpperCase()}）` : candidate.website}
+                    {originLabel(candidate)}
                   </a>
                   {#if candidate.note !== null}· {candidate.note}{/if}
                 </span>
@@ -510,19 +512,7 @@
       <p class="page-sub">芽豆账本按订阅名找到的服务图标；美国、广州两台的图标库各学各的</p>
     </div>
     <div class="filters">
-      {#if HAS_SERVER_SWITCH}
-        <div class="segmented" role="group" aria-label="服务器">
-          {#each SERVERS as option (option.id)}
-            <button
-              type="button"
-              aria-pressed={server === option.id}
-              onclick={() => setFilter({ ...currentFilter(), server: option.id })}
-            >
-              {option.name}
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <ServerSwitch {server} onSelect={(id) => setFilter({ ...currentFilter(), server: id })} />
       <button class="btn" type="button" onclick={() => void reload()} disabled={isLoading}>刷新</button>
     </div>
   </header>
@@ -713,7 +703,7 @@
             </div>
             <p class="origin muted">
               <a class="link" href={originHref(item)} target="_blank" rel="noreferrer">
-                {item.appStoreId !== null ? `App Store（${item.storefront.toUpperCase()}）` : item.website}
+                {originLabel(item)}
               </a>
               · {sourceLabel(item.source)}
             </p>

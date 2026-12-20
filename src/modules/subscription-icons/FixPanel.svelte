@@ -20,6 +20,7 @@
     dismissReports,
     iconSrc,
     listIcons,
+    originLabel,
     relinkIcon,
     uploadIcon,
     type IconCategory,
@@ -176,7 +177,7 @@
             <li class="choice">
               <img class="thumb" src={iconSrc(server, result.iconUrl)} alt="" width="32" height="32" referrerpolicy="no-referrer" />
               <span class="choice-name">{result.name}</span>
-              <span class="muted">{result.appStoreId !== null ? `App Store（${result.storefront.toUpperCase()}）` : result.website}</span>
+              <span class="muted">{originLabel(result)}</span>
               <button
                 class="btn"
                 type="button"
