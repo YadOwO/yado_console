@@ -86,8 +86,8 @@
   let total = $state(0);
   let hasMore = $state(false);
   let users = $state<Record<string, IAdminUserProfile>>({});
-  /** 用户资料查询是否已返回（用于区分「未查到/已注销」和「加载中/不可用」） */
-  let hasUserLookup = $state(false);
+  /** 资料查询已实际返回的用户 ID；只有这些用户查不到资料时才标为「Logto 无资料或已注销」 */
+  let lookedUpIds = $state<Record<string, true>>({});
   /** 查 Logto 资料失败时的轻提示，不影响展示会员列表 */
   let userLookupNotice = $state<string | null>(null);
   let isLoading = $state(true);
@@ -134,7 +134,6 @@
   /** 按当前页的 userId 去同一台 yado_hub 补查 Logto 资料；失败只记提示，不阻断列表 */
   async function loadUserProfiles(target: ServerId, userIds: readonly string[], version: number): Promise<void> {
     if (userIds.length === 0) {
-      hasUserLookup = true;
       userLookupNotice = null;
       return;
     }
@@ -144,7 +143,11 @@
         return;
       }
       users = { ...users, ...fetched };
-      hasUserLookup = true;
+      const nextLookedUp: Record<string, true> = { ...lookedUpIds };
+      for (const id of userIds) {
+        nextLookedUp[id] = true;
+      }
+      lookedUpIds = nextLookedUp;
       userLookupNotice = null;
     } catch {
       if (version !== loadVersion) {
@@ -158,10 +161,11 @@
   async function reload(): Promise<void> {
     const version = ++loadVersion;
     isLoading = true;
+    isLoadingMore = false;
     needsSignIn = false;
     errorText = null;
     userLookupNotice = null;
-    hasUserLookup = false;
+    lookedUpIds = {};
     users = {};
     items = [];
     summary = null;
@@ -231,6 +235,7 @@
       }
       const known = new Set(items.map((item) => item.originalTransactionId));
       const appended = data.items.filter((item) => !known.has(item.originalTransactionId));
+      errorText = null;
       items = [...items, ...appended];
       summary = data.summary;
       total = data.total;
@@ -445,7 +450,7 @@
                 >
                   {copiedKey === `u:${item.originalTransactionId}` ? '已复制 ID' : item.userId}
                 </button>
-                {#if hasUserLookup && profile === undefined}
+                {#if lookedUpIds[item.userId] === true && profile === undefined}
                   <span class="muted small-meta">（Logto 无资料或已注销）</span>
                 {/if}
               </div>
