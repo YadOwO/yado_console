@@ -418,6 +418,18 @@ export function iconSrc(server: ServerId, iconUrl: string): string {
 }
 
 /**
+ * 找出一个服务里「有问题」的叫法（有人报过、已停用，或正在找图标任务里的叫法）。
+ *
+ * @param service 服务
+ */
+export function issueAliasKeys(service: Pick<IIconService, 'aliases' | 'task'>): string[] {
+  const taskKeys = new Set(service.task?.aliasKeys ?? []);
+  return service.aliases
+    .filter((alias) => alias.reportCount > 0 || alias.disabledAt !== null || taskKeys.has(alias.key))
+    .map((alias) => alias.key);
+}
+
+/**
  * 图标从哪来的链接：App Store 的服务链到 App 页面，官网的服务链到官网。
  *
  * @param service 服务

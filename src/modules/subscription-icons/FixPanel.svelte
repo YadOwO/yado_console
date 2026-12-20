@@ -2,11 +2,11 @@
   /**
    * 一个服务「改图标」（或「没找到」里一个名字「找图标」）的面板，展开在列表这一行下面。
    *
-   * 服务先勾要改的叫法（默认是有人报过的，没人报过就全部）；没找到的名字就改它自己，默认让 agent 去找。再选一种改法：
+   * 服务先勾要改的叫法（默认是有人报过、已停用或正在找的，都没有就全部）；没找到的名字就改它自己，默认让 agent 去找。再选一种改法：
    * - 换成库里已有的：搜服务名，点「用这个」；
    * - 上传图片：选图（浏览器里整理成 256px 方形），填官方名、官网和分类；
    * - 让 agent 去找：管理员 Mac 上的 agent 来领，找完结果出现在这一行，在列表里挑。
-   * 服务另有「不要图标」（停用，App 显示分类图标）和「其实没错」（清掉报错，算确认过）；名字的「不用找」在列表那一行上。
+   * 服务另有「不要图标」（停用，App 显示分类图标）和「还用这个」（清掉报错、关掉找图标任务、算确认过）；名字的「不用找」在列表那一行上。
    */
   import { untrack } from 'svelte';
 
@@ -19,6 +19,7 @@
     disableAliases,
     dismissReports,
     iconSrc,
+    issueAliasKeys,
     listIcons,
     originLabel,
     relinkIcon,
@@ -48,13 +49,13 @@
   /** 分类选项（去掉「未分类」） */
   const CATEGORY_OPTIONS = CATEGORY_FILTERS.filter((option) => option.value !== 'none');
 
-  /** 默认勾上的叫法：有人报过的；没人报过就全部；没找到的名字就是它自己 */
+  /** 默认勾上的叫法：有人报过、已停用或正在找的；都没有就全部；没找到的名字就是它自己 */
   function defaultKeys(): string[] {
     if ('key' in item) {
       return [item.key];
     }
-    const reported = item.aliases.filter((alias) => alias.reportCount > 0);
-    return (reported.length > 0 ? reported : item.aliases).map((alias) => alias.key);
+    const active = issueAliasKeys(item);
+    return active.length > 0 ? active : item.aliases.map((alias) => alias.key);
   }
 
   let selectedKeys = $state<string[]>(defaultKeys());
@@ -74,8 +75,7 @@
   let agentNote = $state('');
 
   const hasIssues = $derived(
-    'aliases' in item &&
-      item.aliases.some((alias) => selectedKeys.includes(alias.key) && (alias.reportCount > 0 || alias.disabledAt !== null)),
+    'aliases' in item && issueAliasKeys(item).some((key) => selectedKeys.includes(key)),
   );
 
   /** 勾选或取消一个叫法 */
@@ -299,13 +299,13 @@
           class="btn"
           type="button"
           disabled={isBusy}
-          title="清掉报错、恢复使用，算确认过（之后不再因报错停用）"
+          title="保留现在的图标：清掉报错、关掉找图标任务、恢复使用并算确认过（之后不再因报错停用）"
           onclick={() => void run(async () => {
             await dismissReports(server, selectedKeys);
-            return '已标为没错';
+            return `「${item.name}」继续用现在的图标`;
           })}
         >
-          其实没错
+          还用这个
         </button>
       {/if}
     {/if}

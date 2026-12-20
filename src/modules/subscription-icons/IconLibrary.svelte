@@ -5,8 +5,8 @@
    * 图标不对是用户在 App 里点过「图标不对」的（含报错人数到了、已停用的），或派了 agent 去找还没处理完的，最近出事的在前。
    * 最近新增是服务端自动学到、还没人看过的（按名字搜 App Store、模型认出或取自官网），最近学到的在前；
    * 看过图标和叫法都对就点「确认」，之后这些叫法不会再因用户报错停用。确认过的服务又学到新叫法时会回到最近新增。
-   * 每个服务都能「改图标」（见 FixPanel.svelte）：换成库里已有的、上传图片、让 Air 上的 agent 去找，或停用、认定没错。
-   * agent 找到的候选显示在那一行，点「用这个」才生效；有任务在排队或在找时每 15 秒自动刷新一次。
+   * 每个服务都能「改图标」（见 FixPanel.svelte）：换成库里已有的、上传图片、让 Air 上的 agent 去找，或停用、继续用现在的图标。
+   * agent 找到的候选显示在那一行，点「用这个」才生效；「图标不对」里也可直接点「还用这个」保留原图标并关掉任务。有任务在排队或在找时每 15 秒自动刷新一次。
    * 「没找到」是 App 查图标没找到的订阅名（不记是谁查的），最近查过的在前：「找图标」用同一个面板（默认让 agent 去找），
    * 不是线上服务的（房租、健身房）点「不用找」。指定了图标的名字成了叫法，用户的 App 过几天重新查时就有图标。
    * 「没找到」顶上有「自动派 agent」开关（每台各一个）：开着时第一次没找到的名字自动派 agent，每天有上限，候选仍要人挑。
@@ -33,8 +33,10 @@
     categoryLabel,
     confirmIcon,
     dismissMisses,
+    dismissReports,
     iconSrc,
     isCategoryFilter,
+    issueAliasKeys,
     listIcons,
     listMisses,
     originHref,
@@ -290,6 +292,18 @@
     }
   }
 
+  /** 「图标不对」里保留现在的图标：清掉报错、关掉找图标任务、恢复使用并算确认过 */
+  async function keepCurrentIcon(item: IIconService): Promise<void> {
+    const matched = issueAliasKeys(item);
+    const keys = matched.length > 0 ? matched : (item.task?.aliasKeys ?? item.aliases.map((alias) => alias.key));
+    if (keys.length === 0) {
+      return;
+    }
+    if (await settle(item.id, (target) => dismissReports(target, keys))) {
+      fixed(`「${item.name}」继续用现在的图标`);
+    }
+  }
+
   /** 改图标面板里改完了：收起、提示、刷新 */
   function fixed(message: string): void {
     openFixId = null;
@@ -460,7 +474,7 @@
   });
 </script>
 
-{#snippet taskBlock(task: IIconTask | null, name: string)}
+{#snippet taskBlock(task: IIconTask | null, name: string, itemId: string)}
   {#if task !== null}
     <div class="task">
       <p class="task-status" class:failed={task.status === 'failed'}>{taskText(task)}</p>
@@ -488,7 +502,7 @@
               <button
                 class="btn"
                 type="button"
-                disabled={applyingTaskId !== null}
+                disabled={applyingTaskId !== null || busyIds.includes(itemId)}
                 onclick={() => void useCandidate(name, task, index)}
               >
                 用这个
@@ -651,7 +665,7 @@
                 {/if}
               </p>
             {/if}
-            {@render taskBlock(miss.task, miss.name)}
+            {@render taskBlock(miss.task, miss.name, miss.key)}
           </div>
           <div class="side">
             {@render shownAtTime(miss.lastSeenAt)}
@@ -721,12 +735,22 @@
                 </span>
               {/each}
             </div>
-            {@render taskBlock(item.task, item.name)}
+            {@render taskBlock(item.task, item.name, item.id)}
           </div>
           <div class="side">
             {@render shownAtTime(shownAt)}
             <div class="actions">
-              {#if group === 'pending'}
+              {#if group === 'reported'}
+                <button
+                  class="btn"
+                  type="button"
+                  title="保留现在的图标：清掉报错、关掉找图标任务、恢复使用并算确认过"
+                  onclick={() => void keepCurrentIcon(item)}
+                  disabled={busyIds.includes(item.id) || applyingTaskId !== null}
+                >
+                  {busyIds.includes(item.id) ? '处理中…' : '还用这个'}
+                </button>
+              {:else if group === 'pending'}
                 <button
                   class="btn"
                   type="button"
