@@ -60,6 +60,7 @@ export type Route =
   | { name: 'agentRun'; machineId: string; runId: string }
   | { name: 'agentLessons' }
   | { name: 'subscriptionIcons' }
+  | { name: 'memberships' }
   | { name: 'aiModel' }
   | { name: 'callback' }
   | { name: 'notFound' };
@@ -96,6 +97,9 @@ export function matchRoute(path: string): Route {
   }
   if (path === '/subscription-icons') {
     return { name: 'subscriptionIcons' };
+  }
+  if (path === '/memberships') {
+    return { name: 'memberships' };
   }
   if (path === '/ai-model') {
     return { name: 'aiModel' };

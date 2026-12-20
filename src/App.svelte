@@ -39,6 +39,7 @@
   import TierSettings from './modules/ai-model/TierSettings.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
+  import Memberships from './modules/memberships/Memberships.svelte';
   import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
 
   /** 启动阶段：确认登录与管理员身份后才进入 ready */
@@ -166,6 +167,14 @@
               <span class="badge" aria-label="{pendingCount} 条待处理">{pendingCount}</span>
             {/if}
           </a>
+          <a class="nav-item" href="/memberships" aria-current={route.name === 'memberships' ? 'page' : undefined}>
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M4.5 17.5h15L18.2 8.5l-3.7 3.2L12 6.5l-2.5 5.2-3.7-3.2z" stroke-linejoin="round" />
+              </svg>
+              <span>会员</span>
+            </span>
+          </a>
           <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
             <span class="nav-label">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -235,6 +244,8 @@
         {/key}
       {:else if route.name === 'subscriptionIcons'}
         <IconLibrary />
+      {:else if route.name === 'memberships'}
+        <Memberships />
       {:else if route.name === 'aiModel'}
         <TierSettings />
       {:else if route.name === 'agents'}

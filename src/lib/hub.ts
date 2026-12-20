@@ -39,3 +39,38 @@ export interface IAdminStatus {
 export function fetchAdminStatus(server: ServerId = 'us'): Promise<IAdminStatus> {
   return request<IAdminStatus>(HUBS[server], '/v1/admin/status');
 }
+
+/** 管理端查询到的单个 Logto 用户资料摘要 */
+export interface IAdminUserProfile {
+  id: string;
+  username: string | null;
+  name: string | null;
+  primaryEmail: string | null;
+  lastSignInAt: string | null;
+  createdAt: string | null;
+}
+
+/** 批量查用户资料单次请求的上限，与 yado_hub 契约保持一致 */
+const MAX_USER_LOOKUP_BATCH = 100;
+
+/**
+ * 按 Logto userId 批量查询用户资料（用户名、昵称、主邮箱、最近登录时间）。
+ *
+ * 自动去重并按每批 100 个分批请求；已注销或不存在的用户不会出现在返回的映射中。
+ */
+export async function lookupAdminUsers(
+  server: ServerId,
+  userIds: readonly string[],
+): Promise<Record<string, IAdminUserProfile>> {
+  const uniqueIds = [...new Set(userIds.filter((id) => id.trim() !== ''))];
+  const merged: Record<string, IAdminUserProfile> = {};
+  for (let offset = 0; offset < uniqueIds.length; offset += MAX_USER_LOOKUP_BATCH) {
+    const batch = uniqueIds.slice(offset, offset + MAX_USER_LOOKUP_BATCH);
+    const data = await request<{ users: Record<string, IAdminUserProfile> }>(HUBS[server], '/v1/admin/users/lookup', {
+      method: 'POST',
+      body: { userIds: batch },
+    });
+    Object.assign(merged, data.users);
+  }
+  return merged;
+}

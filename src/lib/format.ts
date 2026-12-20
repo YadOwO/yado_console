@@ -77,3 +77,14 @@ export function formatFullTime(iso: string): string {
   const date = parseIso(iso);
   return date === null ? iso : date.toLocaleString('zh-CN', { hour12: false });
 }
+
+/** 带年份的本地日期，如 2026/12/20；用于跨年的订阅开通/到期日，避免省去年份引起误解 */
+export function formatYearDate(iso: string): string {
+  const date = parseIso(iso);
+  return date === null ? iso : FULL_DATE.format(date);
+}
+
+/** 当前浏览器的时区名称（如 Asia/Shanghai、America/Los_Angeles），用于在时间密集页面提示口径 */
+export function localTimeZoneLabel(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || '本地时区';
+}
