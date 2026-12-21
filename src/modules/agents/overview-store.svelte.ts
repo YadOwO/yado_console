@@ -61,7 +61,7 @@ export const overviewState = {
 };
 
 /** 待办在页面上的唯一键 */
-export function inboxKey(item: IInboxItem): string {
+export function inboxKey(item: Pick<IInboxItem, 'machineId' | 'id'>): string {
   return `${item.machineId}/${item.id}`;
 }
 

@@ -8,28 +8,23 @@
   import { AUTO_RESOLVED_BY_TEXT, type IAutoResolvedItem } from './api';
   import { submitCommand } from './command.svelte';
   import FoldedDetail from './FoldedDetail.svelte';
-  import { overviewState, refreshOverview } from './overview-store.svelte';
+  import { inboxKey, overviewState, refreshOverview } from './overview-store.svelte';
 
   /** 最近 14 天自动点掉的，hub 已按点掉的时间从新到旧排好 */
   const items = $derived(overviewState.value?.autoResolved ?? []);
 
-  /** 正在撤回的条目（按 itemKey） */
+  /** 正在撤回的条目（按 inboxKey） */
   let reopening = $state<Record<string, boolean>>({});
 
-  /** 没撤回成功的条目（按 itemKey）：原因 */
+  /** 没撤回成功的条目（按 inboxKey）：原因 */
   let failures = $state<Record<string, string>>({});
-
-  /** 条目在页面上的唯一键 */
-  function itemKey(item: IAutoResolvedItem): string {
-    return `${item.machineId}/${item.id}`;
-  }
 
   /**
    * 撤回：发指令给 Mac，成功后刷新一次总览，这条就从这一栏回到待办；没成功就写明原因。
    * Mac 是先同步状态、再回报结果，所以成功后取到的总览已经是撤回后的。
    */
   async function reopen(item: IAutoResolvedItem): Promise<void> {
-    const key = itemKey(item);
+    const key = inboxKey(item);
     reopening[key] = true;
     delete failures[key];
     const outcome = await submitCommand(
@@ -53,8 +48,8 @@
     </div>
     <p class="muted section-sub">最近 14 天，由规则、定时核对或对话点掉的；撤回后回到待办，以后不再自动点掉</p>
     <ul class="resolved-items">
-      {#each items as item (itemKey(item))}
-        {@const key = itemKey(item)}
+      {#each items as item (inboxKey(item))}
+        {@const key = inboxKey(item)}
         <li class="resolved-item card">
           <div class="inline-row">
             <span class="tag">{AUTO_RESOLVED_BY_TEXT[item.resolvedBy] ?? item.resolvedBy}</span>
