@@ -212,8 +212,38 @@ export interface IInboxItem {
   repos?: string[];
   /** 做完的新功能推上去的 feat 分支；别的待办为 null。旧版 hub 不传，按 null 处理 */
   branch?: string | null;
+  /** 现在的情况：待办清理核对后写的结论（覆盖上一次的）；只有需要你处理的运行会有，别的待办为 null。旧版 hub 不传 */
+  statusNote?: string | null;
+  /** 上一次核对「现在的情况」的时间；没核对过为 null。旧版 hub 不传 */
+  statusCheckedAt?: string | null;
   createdAt: string;
 }
+
+/** 一条被自动点掉的运行（最近 14 天）：被后来的运行盖过、定时核对或对话里点掉的，可以撤回 */
+export interface IAutoResolvedItem {
+  /** run-<运行 ID>，撤回时作为 inbox.resolve 的 itemId */
+  id: string;
+  machineId: string;
+  instanceId: string;
+  runId: string;
+  title: string;
+  /** 原待办的内容 */
+  detail: string | null;
+  runStatus: RunStatus;
+  /** 谁点掉的：supersede 被后来的运行盖过、sweep 定时核对（待办清理）、conversation 对话里点的 */
+  resolvedBy: 'supersede' | 'sweep' | 'conversation';
+  /** 点掉的理由 */
+  resolvedNote: string | null;
+  resolvedAt: string;
+  createdAt: string;
+}
+
+/** 自动点掉的来源的中文 */
+export const AUTO_RESOLVED_BY_TEXT: Record<IAutoResolvedItem['resolvedBy'], string> = {
+  supersede: '被后来的运行盖过',
+  sweep: '定时核对',
+  conversation: '对话里点的',
+};
 
 /** 全局设置 */
 export interface ISettings {
@@ -401,6 +431,8 @@ export interface IOverview {
   machines: IMachine[];
   instances: IInstance[];
   inbox: IInboxItem[];
+  /** 最近 14 天自动点掉的运行，新的在前；旧版 hub 不传，按空处理 */
+  autoResolved?: IAutoResolvedItem[];
   today: IDaySummary;
 }
 
@@ -450,7 +482,11 @@ export type CommandInput =
         isPaused: boolean;
       }>;
     }
-  | { type: 'inbox.resolve'; payload: { itemId: string; action: 'wontfix' | 'done' | 'delegate' | 'revise' | 'verify' | 'approve' | 'reject' | 'retry'; note?: string } }
+  // reopen：撤回自动点掉的运行，回到待办，不带备注
+  | {
+      type: 'inbox.resolve';
+      payload: { itemId: string; action: 'wontfix' | 'done' | 'delegate' | 'revise' | 'verify' | 'approve' | 'reject' | 'retry' | 'reopen'; note?: string };
+    }
   | { type: 'sync.now'; payload: Record<string, never> }
   // 经验只能作废、恢复；改文字和新增只能在 Mac 上用 agentctl
   | { type: 'lesson.void'; payload: { id: number } }

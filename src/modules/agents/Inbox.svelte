@@ -15,6 +15,9 @@
    * 新功能卡片第一行在状态后面列出改到的仓库（每个一个标签）和推上去的 feat 分支；点分支复制切过去的命令
    * （git fetch origin && git checkout <分支>），在各仓库目录里粘贴执行。旧版 hub 不传仓库和分支时不显示。
    *
+   * 需要你处理的运行如果被每天的待办清理核对过、还拿不准能不能点掉，卡片上写「现在的情况」和核对时间（每次核对覆盖上一次的）。
+   * 被后来的运行盖过、定时核对或对话里点掉的运行，列在最下面「自动点掉的」一栏（最近 14 天），可以撤回，撤回后回到待办。
+   *
    * 待办按实例（仓库或系列文件夹）分组，组标题写仓库名和流程。页面打开期间每 10 秒自己刷新一次。
    * 处理都是发指令给 Mac：点了就先从列表里拿掉，指令在后台发，可以接着处理下一条，不用等 Mac 回话；
    * 没成功的那条会回到列表里，写明原因，写过的备注还在。
@@ -36,7 +39,9 @@
     type InboxAction,
   } from './api';
   import AgentPage from './AgentPage.svelte';
+  import AutoResolvedList from './AutoResolvedList.svelte';
   import { submitCommand } from './command.svelte';
+  import FoldedDetail from './FoldedDetail.svelte';
   import NotePanel from './NotePanel.svelte';
   import { hideInboxItem, inboxKey, overviewState, refreshOverview, showInboxItem, visibleInbox, watchOverview } from './overview-store.svelte';
 
@@ -53,8 +58,8 @@
   /** 点了就发、不用写备注的处理：不修、已处理（新功能的「不合」、知道了）、接着跑 */
   type DirectAction = Extract<InboxAction, 'wontfix' | 'done' | 'retry'>;
 
-  /** 要先写备注的处理：交给主审、按备注修改、派 agent 过一遍、同意、拒绝 */
-  type PanelMode = Exclude<InboxAction, DirectAction>;
+  /** 要先写备注的处理：交给主审、按备注修改、派 agent 过一遍、同意、拒绝（撤回只在「自动点掉的」一栏里） */
+  type PanelMode = Exclude<InboxAction, DirectAction | 'reopen'>;
 
   /** 同意或拒绝（新功能的同意就是「合」） */
   type DecideMode = Extract<PanelMode, 'approve' | 'reject'>;
@@ -86,20 +91,6 @@
     }
     return [...result.values()];
   });
-
-  /** 说明超过这么多行就默认收起，只露出前几行 */
-  const DETAIL_FOLD_LINES = 6;
-
-  /** 说明超过这么多字（长行在页面上会折成好几行）也默认收起 */
-  const DETAIL_FOLD_CHARS = 400;
-
-  /** 展开了说明全文的待办（按 inboxKey） */
-  let expandedDetails = $state<Record<string, boolean>>({});
-
-  /** 说明是不是长到要收起：行数或字数超过上限 */
-  function isLongDetail(detail: string): boolean {
-    return detail.split('\n').length > DETAIL_FOLD_LINES || detail.length > DETAIL_FOLD_CHARS;
-  }
 
   /** 没处理成功的待办（按 inboxKey）：原因，和当时写的备注（重新打开时填回去） */
   let failures = $state<Record<string, { text: string; note: string }>>({});
@@ -333,9 +324,10 @@
 
   {#if overviewState.value === null}
     {#if overviewState.errorText === null}<p class="empty">加载中…</p>{/if}
-  {:else if groups.length === 0}
-    <p class="empty">没有待办</p>
   {:else}
+    {#if groups.length === 0}
+      <p class="empty">没有待办</p>
+    {/if}
     {#each groups as group (group.key)}
       <div class="group-head">
         <h2>{group.title}</h2>
@@ -379,14 +371,16 @@
             <p class="title">{item.title}</p>
             {#if item.location !== null}<p class="mono muted location">{item.location}</p>{/if}
             {#if item.detail !== null}
-              {@const isFoldable = isLongDetail(item.detail)}
-              {@const isFolded = isFoldable && expandedDetails[key] !== true}
-              <p class="detail" class:folded={isFolded}>{item.detail}</p>
-              {#if isFoldable}
-                <button class="detail-toggle muted link" type="button" onclick={() => (expandedDetails[key] = isFolded)}
-                  >{isFolded ? '展开全文' : '收起'}</button
-                >
-              {/if}
+              <FoldedDetail text={item.detail} />
+            {/if}
+            {#if item.statusNote}
+              <p class="current-state">
+                <span class="muted"
+                  >现在的情况{#if item.statusCheckedAt}（<time datetime={item.statusCheckedAt} title={formatFullTime(item.statusCheckedAt)}
+                      >{formatTime(item.statusCheckedAt)}</time
+                    >）{/if}：</span
+                >{item.statusNote}
+              </p>
             {/if}
             {#if item.approvalText !== null}
               <details class="approval" open>
@@ -470,6 +464,7 @@
         {/each}
       </ul>
     {/each}
+    <AutoResolvedList />
   {/if}
 </AgentPage>
 
@@ -561,32 +556,11 @@
     overflow-wrap: anywhere;
   }
 
-  .detail {
-    padding: 8px 10px;
-    /* 一次实现完成后的说明有好几行（派 agent 过一遍的结果、重点关注） */
-    white-space: pre-line;
-    border-radius: 8px;
-    background: var(--surface-sunken);
-    color: var(--muted);
-    overflow-wrap: anywhere;
-  }
-
-  /* 长说明收起时只露出前 6 行，和 DETAIL_FOLD_LINES 一致 */
-  .detail.folded {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 6;
-    line-clamp: 6;
-  }
-
-  .detail-toggle {
-    width: fit-content;
-    padding: 0;
-    border: none;
-    background: none;
+  /* 现在的情况：待办清理核对后写的结论，模型写的纯文本 */
+  .current-state {
     font-size: 13px;
-    cursor: pointer;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
   }
 
   .approval summary {
