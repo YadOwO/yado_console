@@ -4,9 +4,10 @@
    */
   import { untrack } from 'svelte';
 
-  import { parseServer } from '../../lib/config';
+  import { signIn } from '../../lib/auth';
+  import { parseServer, serverName } from '../../lib/config';
   import { formatFullTime } from '../../lib/format';
-  import { errorMessage } from '../../lib/http';
+  import { errorMessage, isUnauthorized } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { queryParam } from '../../lib/router.svelte';
   import { fetchReceipts, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
@@ -21,6 +22,7 @@
   let filter = $state<ReceiptFilter>('seen');
   let nextBefore = $state<number | null>(null);
   let isLoading = $state(true);
+  let needsSignIn = $state(false);
   let errorText = $state<string | null>(null);
   let loadVersion = 0;
 
@@ -29,6 +31,7 @@
     const version = ++loadVersion;
     isLoading = true;
     errorText = null;
+    needsSignIn = false;
     if (!isMore) {
       items = [];
       nextBefore = null;
@@ -47,7 +50,8 @@
       }
     } catch (error) {
       if (version === loadVersion) {
-        errorText = errorMessage(error);
+        needsSignIn = isUnauthorized(error);
+        errorText = needsSignIn ? null : errorMessage(error);
       }
     } finally {
       if (version === loadVersion) {
@@ -93,9 +97,16 @@
     {/if}
   </header>
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
-  {#if items.length === 0}
+  {#if needsSignIn}
+    <div class="empty sign-in">
+      <p>{serverName(server)}的公告要用{serverName(server)}的管理员账号登录</p>
+      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
+    </div>
+  {:else if items.length === 0}
     {#if errorText === null}
       <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>
+    {:else}
+      <div class="more"><button class="btn" type="button" disabled={isLoading} onclick={() => void load(false)}>重试</button></div>
     {/if}
   {:else}
     <ul class="list">

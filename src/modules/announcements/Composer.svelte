@@ -4,11 +4,12 @@
    *
    * 发布后不能改、不能删，所以先预览、再确认。选了两台服务器时同一个公告 ID 先后发到两台，
    * 哪台没成功就只重试哪台；有一台已经发出去后内容锁住，免得两台不一样。
+   * 断网或服务器出错（5xx）时不知道发没发出去，内容也锁住，只能原样重试：同一 ID 重发返回原来那条，改了不会生效。
    * 点名发送只能选一台：两台的账号互不相通。
    */
   import { isAuthenticated } from '../../lib/auth';
   import { HAS_SERVER_SWITCH, SERVERS, serverName, type ServerId } from '../../lib/config';
-  import { errorMessage } from '../../lib/http';
+  import { ApiError, errorMessage } from '../../lib/http';
   import { fetchMemberships } from '../memberships/api';
   import {
     APP_PAGES,
@@ -56,6 +57,7 @@
     en: { title: '', body: '' },
   });
   let files = $state<File[]>([]);
+  let fileInput = $state<HTMLInputElement>();
   let actionKind = $state<'none' | Action['kind']>('none');
   let page = $state(APP_PAGES[0]?.id ?? '');
   let url = $state('');
@@ -75,6 +77,10 @@
   let errorText = $state<string | null>(null);
   /** 已经发成功的服务器 */
   let published = $state<ServerId[]>([]);
+  /** 发布请求发出去了、但不知道结果的服务器（断网或 5xx），公告可能已经生效 */
+  let unsure = $state<ServerId[]>([]);
+  /** 有已经发出去或可能发出去的，内容不能再改 */
+  const isLocked = $derived(published.length > 0 || unsure.length > 0);
 
   const grouped = $derived(groupClips(files));
   const sendsGift = $derived(type === 'gift' || (hasGift && type !== 'feature'));
@@ -151,6 +157,18 @@
     resolved = null;
   }
 
+  /** 选了视频和图片：换掉原来选的；没选就关掉选择框时保留原来的 */
+  function chooseFiles(event: Event & { currentTarget: HTMLInputElement }): void {
+    const input = event.currentTarget;
+    // 先抄出来再清空，清空后 input.files 就没了
+    const chosen = [...(input.files ?? [])];
+    // 清掉选择，下次选同名文件也能触发
+    input.value = '';
+    if (chosen.length > 0) {
+      files = chosen;
+    }
+  }
+
   /** 做一件要联网的事，出错时显示原因 */
   async function run(task: () => Promise<void>): Promise<void> {
     isBusy = true;
@@ -194,6 +212,21 @@
     });
   }
 
+  /** 发布请求失败后，按错误更新这台的结果是不是未知 */
+  function trackUnsure(target: ServerId, error: unknown): void {
+    if (!(error instanceof ApiError)) {
+      return;
+    }
+    if (error.status === 0 || error.status >= 500) {
+      if (!unsure.includes(target)) {
+        unsure = [...unsure, target];
+      }
+    } else if (error.status === 400 || error.status === 409) {
+      // 服务器明确拒绝，说明那边没有这条
+      unsure = unsure.filter((item) => item !== target);
+    }
+  }
+
   /** 发到还没成功的服务器 */
   function publish(): Promise<void> {
     return run(async () => {
@@ -220,21 +253,28 @@
       for (const target of pending) {
         try {
           const media: IContent['media'] = await uploadClips(target, PRODUCT, grouped.clips);
-          await publishAnnouncement(target, {
-            id,
-            product: PRODUCT,
-            type,
-            texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
-            media,
-            action: sendsGift || actionKind === 'none' ? null : actionKind === 'page' ? { kind: 'page', page } : { kind: 'web', url: url.trim() },
-            gift: sendsGift ? { ...gift } : null,
-            minVersion: minVersion.trim() || null,
-            endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
-            recipients: isTargeted ? (resolved?.found.map((user) => user.userId) ?? []) : null,
-          });
+          try {
+            await publishAnnouncement(target, {
+              id,
+              product: PRODUCT,
+              type,
+              texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
+              media,
+              action: sendsGift || actionKind === 'none' ? null : actionKind === 'page' ? { kind: 'page', page } : { kind: 'web', url: url.trim() },
+              gift: sendsGift ? { ...gift } : null,
+              minVersion: minVersion.trim() || null,
+              endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
+              recipients: isTargeted ? (resolved?.found.map((user) => user.userId) ?? []) : null,
+            });
+          } catch (error) {
+            trackUnsure(target, error);
+            throw error;
+          }
+          unsure = unsure.filter((item) => item !== target);
           published = [...published, target];
         } catch (error) {
-          failures.push(`${serverName(target)}没发出去：${errorMessage(error)}`);
+          const hint = unsure.includes(target) ? '（可能已经发出去了，内容先锁住，点重试不会重复发）' : '';
+          failures.push(`${serverName(target)}没发出去：${errorMessage(error)}${hint}`);
         }
       }
       if (failures.length > 0) {
@@ -246,7 +286,7 @@
 </script>
 
 <div class="card composer">
-  <fieldset class="form" disabled={isBusy || isConfirming || published.length > 0}>
+  <fieldset class="form" disabled={isBusy || isConfirming || isLocked}>
     <div class="form-row">
       <span>类型</span>
       <div>
@@ -277,13 +317,20 @@
         <textarea bind:value={texts[language].body} maxlength="300" rows="2" aria-label="{name}正文" placeholder="正文，一句短话"></textarea>
       </div>
     {/each}
-    <label class="form-row">
+    <div class="form-row">
       <span>视频和图片</span>
-      <span>
-        <input type="file" multiple accept="video/mp4,image/png,image/jpeg" onchange={(event) => (files = [...(event.currentTarget.files ?? [])])} />
+      <div>
+        <div class="inline">
+          <button class="btn" type="button" onclick={() => fileInput?.click()}>{files.length > 0 ? '重新选' : '选文件'}</button>
+          {#if files.length > 0}
+            <span class="muted file-names">{files.map((file) => file.name).join('、')}</span>
+            <button class="btn" type="button" onclick={() => (files = [])}>清除</button>
+          {/if}
+          <input bind:this={fileInput} type="file" multiple accept="video/mp4,image/png,image/jpeg" hidden onchange={chooseFiles} />
+        </div>
         <small class="muted">可不选。一次全选，按文件名认，如 zh-Hans-light.mp4 和 zh-Hans-light.png</small>
-      </span>
-    </label>
+      </div>
+    </div>
     {#if type === 'greeting' || type === 'notice'}
       <label class="form-row"><span>送礼物</span><span><input type="checkbox" bind:checked={hasGift} /> 按钮换成「领取」</span></label>
     {/if}
@@ -368,15 +415,15 @@
 {/if}
 <div class="btn-row">
   {#if !isConfirming && problem !== null}<span class="muted">{problem}</span>{/if}
-  {#if published.length > 0}
-    <button class="btn" type="button" disabled={isBusy} onclick={onDone}>先不管没成功的</button>
+  {#if isLocked}
+    <button class="btn" type="button" disabled={isBusy} onclick={onDone}>{published.length > 0 ? '先不管没成功的' : '回列表看看'}</button>
   {:else}
     <button class="btn" type="button" disabled={isBusy} onclick={() => (isConfirming ? (isConfirming = false) : onCancel())}>
       {isConfirming ? '再改改' : '取消'}
     </button>
   {/if}
   <button class="btn btn-primary" type="button" disabled={isBusy || problem !== null} onclick={() => (isConfirming ? void publish() : (isConfirming = true))}>
-    {isBusy ? '请稍等…' : published.length > 0 ? '重试没成功的' : isConfirming ? '确认发布' : '发布'}
+    {isBusy ? '请稍等…' : isLocked ? '重试没成功的' : isConfirming ? '确认发布' : '发布'}
   </button>
 </div>
 
@@ -389,6 +436,11 @@
   fieldset {
     min-width: 0;
     border: 0;
+  }
+
+  /* 文件名可能很长，手机上要能断开 */
+  .file-names {
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 960px) {

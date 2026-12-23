@@ -21,8 +21,6 @@
   let isComposing = $state(false);
   let needsSignIn = $state(false);
   let errorText = $state<string | null>(null);
-  /** 正要停用、等着再点一次确认的那条 */
-  let stoppingId = $state<string | null>(null);
   let loadVersion = 0;
 
   /** 从头加载，或接着上一页加载 */
@@ -35,7 +33,6 @@
       items = [];
       nextBefore = null;
       needsSignIn = false;
-      stoppingId = null;
     }
     try {
       if (target !== 'us' && !(await isAuthenticated(target))) {
@@ -61,13 +58,12 @@
     }
   }
 
-  /** 点第一次变成「确认停用」，再点才停用 */
+  /** 停用一条，停之前弹窗确认一次 */
   async function stop(item: IAnnouncement): Promise<void> {
-    if (stoppingId !== item.id) {
-      stoppingId = item.id;
+    const giftNote = item.gift === null ? '' : '没领的礼物也不能再领，';
+    if (!window.confirm(`停用「${item.texts['zh-Hans'].title}」？停用后不再弹出，${giftNote}不能恢复。`)) {
       return;
     }
-    stoppingId = null;
     const target = server;
     try {
       const updated = await stopAnnouncement(target, item.id);
@@ -145,7 +141,7 @@
           <div class="btn-row">
             <a class="btn" href="/announcements/{item.id}{server === 'us' ? '' : `?server=${server}`}">谁看了</a>
             {#if state.tone === 'resolved'}
-              <button class="btn danger" type="button" onclick={() => void stop(item)}>{stoppingId === item.id ? '确认停用' : '停用'}</button>
+              <button class="btn danger" type="button" onclick={() => void stop(item)}>停用</button>
             {/if}
           </div>
         </li>
