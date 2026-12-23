@@ -116,13 +116,13 @@ export const LANGUAGES: readonly { id: Language; name: string }[] = [
 
 /** App 内能打开的页面，和 yadoA 的 AnnouncementPage 一致；新加的写明从哪个版本开始认识 */
 export const APP_PAGES: readonly { id: string; name: string }[] = [
-  { id: 'budget', name: '预算（1.8 起）' },
-  { id: 'beanShelf', name: '豆架（1.8 起）' },
-  { id: 'bills', name: '账单（1.8 起）' },
-  { id: 'subscriptions', name: '订阅（1.8 起）' },
-  { id: 'membership', name: '会员（1.8 起）' },
-  { id: 'aiPoints', name: 'AI 点数（1.8 起）' },
-  { id: 'checkIn', name: '签到（1.8 起）' },
+  { id: 'budget', name: '预算（1.7 起）' },
+  { id: 'beanShelf', name: '豆架（1.7 起）' },
+  { id: 'bills', name: '账单（1.7 起）' },
+  { id: 'subscriptions', name: '订阅（1.7 起）' },
+  { id: 'membership', name: '会员（1.7 起）' },
+  { id: 'aiPoints', name: 'AI 点数（1.7 起）' },
+  { id: 'checkIn', name: '签到（1.7 起）' },
 ];
 
 /** 接口路径 */

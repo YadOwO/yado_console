@@ -103,7 +103,7 @@
       if (type === 'notice' && title.trim() !== '' && body.trim() === '') return `通知要写清楚，${name}还缺正文`;
     }
     if (type === 'feature' && minVersion.trim() === '') return '新功能要填最低版本';
-    if (minVersion.trim() !== '' && !/^\d+(\.\d+){0,2}$/.test(minVersion.trim())) return '版本号要像 1.8 或 1.8.1';
+    if (minVersion.trim() !== '' && !/^\d+(\.\d+){0,2}$/.test(minVersion.trim())) return '版本号要像 1.7 或 1.7.1';
     if (!sendsGift && actionKind === 'web' && !url.trim().startsWith('https://')) return '网页地址要以 https:// 开头';
     if (sendsGift && !isWhole(gift.points, 0, 2000)) return '点数要填 0 到 2000 的整数';
     if (sendsGift && !isWhole(gift.pointsValidDays, 1, 366)) return '点数有效天数要填 1 到 366 的整数';
@@ -326,7 +326,7 @@
     {/if}
     <label class="form-row">
       <span>最低版本</span>
-      <input class="narrow" bind:value={minVersion} placeholder={type === 'feature' ? '如 1.8' : '不限'} />
+      <input class="narrow" bind:value={minVersion} placeholder={type === 'feature' ? '如 1.7' : '不限'} />
     </label>
     <label class="form-row"><span>结束时间</span><input type="datetime-local" bind:value={endsAt} /></label>
     <label class="form-row"><span>指定用户</span><span><input type="checkbox" bind:checked={isTargeted} /> 只发给名单里的人（要登录才收得到）</span></label>
