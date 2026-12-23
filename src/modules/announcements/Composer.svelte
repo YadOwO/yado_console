@@ -260,10 +260,15 @@
     {#if sendsGift}
       <div class="form-row">
         <span>送什么</span>
-        <div class="inline">
-          <input class="narrow" type="number" min="0" max="2000" bind:value={gift.points} aria-label="点数" /> 点，
-          <input class="narrow" type="number" min="1" max="366" bind:value={gift.pointsValidDays} aria-label="点数有效天数" /> 天内有效
-          <input class="narrow" type="number" min="0" max="366" bind:value={gift.membershipDays} aria-label="会员天数" /> 天会员
+        <div>
+          <div class="inline">
+            <input class="narrow" type="number" min="0" max="2000" bind:value={gift.points} aria-label="点数" /> 点，
+            <input class="narrow" type="number" min="1" max="366" bind:value={gift.pointsValidDays} aria-label="点数有效天数" /> 天内有效
+            <input class="narrow" type="number" min="0" max="366" bind:value={gift.membershipDays} aria-label="会员天数" /> 天会员
+          </div>
+          {#if gift.membershipDays > 0}
+            <small class="muted">会员自带 300 点，和会员一起到期（最多 31 天）。正在订阅的人点数马上到，天数存到订阅结束后再算</small>
+          {/if}
         </div>
       </div>
       <label class="form-row">
