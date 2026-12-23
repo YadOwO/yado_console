@@ -86,11 +86,15 @@ export interface IProbeResult {
   toolCallInput: string | null;
   /** 模型回的文字；没有为 null */
   reply: string | null;
+  /** 模型的思考过程；未开启思考、供应商未返回或旧版后端时为空 */
+  reasoning?: string | null;
   /** 没通过的原因；通过时为 null */
   error: string | null;
   durationMs: number;
   inputTokens: number | null;
   outputTokens: number | null;
+  /** 思考过程消耗的 token 数；未开启、供应商未返回或旧版后端时为空 */
+  reasoningTokens?: number | null;
   /** 花了多少美元；一般只有美国（OpenRouter）有 */
   costUsd: number | null;
 }

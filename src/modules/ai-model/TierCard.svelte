@@ -52,7 +52,23 @@
     return JSON.stringify(config, null, 2);
   }
 
-  /** 解析编辑框：能用时给出对象和去掉空白的写法（用来比较改没改过），不能用时给出原因 */
+  /**
+   * 递归按对象键名排序后序列化，用于比较两份配置是否实质相同（忽略空白与键顺序）。
+   *
+   * @param value 要序列化的配置值
+   */
+  function canonicalJson(value: unknown): string {
+    if (Array.isArray(value)) {
+      return `[${value.map(canonicalJson).join(',')}]`;
+    }
+    if (typeof value === 'object' && value !== null) {
+      const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`;
+    }
+    return JSON.stringify(value);
+  }
+
+  /** 解析编辑框：能用时给出对象和规范化写法（用来比较改没改过），不能用时给出原因 */
   function parseConfig(text: string): { config: object; normalized: string } | { problem: string } {
     if (text.trim() === '') {
       return { problem: '编辑框空着，要写一个 JSON 对象' };
@@ -66,14 +82,16 @@
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
       return { problem: '最外层要是用 { } 包起来的对象' };
     }
-    return { config: value, normalized: JSON.stringify(value) };
+    return { config: value, normalized: canonicalJson(value) };
   }
 
-  /** 一项测试的耗时、tokens 和花费 */
+  /** 一项测试的耗时、tokens（含思考 token）和花费 */
   function formatUsage(result: IProbeResult): string {
     const parts = [`耗时 ${(result.durationMs / 1000).toFixed(1)} 秒`];
     if (result.inputTokens !== null || result.outputTokens !== null) {
-      parts.push(`tokens 输入 ${result.inputTokens ?? '-'} · 输出 ${result.outputTokens ?? '-'}`);
+      const reasoningPart =
+        result.reasoningTokens != null && result.reasoningTokens > 0 ? `（含思考 ${result.reasoningTokens}）` : '';
+      parts.push(`tokens 输入 ${result.inputTokens ?? '-'} · 输出 ${result.outputTokens ?? '-'}${reasoningPart}`);
     }
     if (result.costUsd !== null) {
       parts.push(`$${Number(result.costUsd.toFixed(6))}`);
@@ -95,6 +113,9 @@
   const label = $derived(tierLabel(tier.tier));
   const parsed = $derived(parseConfig(draft));
   const defaultText = $derived(formatConfig(tier.defaultConfig));
+  const liveNormalized = $derived(canonicalJson(tier.config));
+  /** 当前编辑框和线上 console 配置完全一致时，发布不会产生变化 */
+  const isSameAsLive = $derived(tier.source === 'console' && 'normalized' in parsed && parsed.normalized === liveNormalized);
   /** 最近一次测试的就是编辑框里这一份 */
   const isTestCurrent = $derived(lastTest !== null && 'normalized' in parsed && parsed.normalized === lastTest.normalized);
   /** 发布截止时刻（毫秒）；没通过或没有时为 null */
@@ -102,7 +123,7 @@
     const until = lastTest?.result.passedUntil ?? null;
     return until === null ? null : Date.parse(until);
   });
-  const canPublish = $derived(isTestCurrent && lastTest?.result.isPassed === true && deadline !== null && now < deadline);
+  const canPublish = $derived(!isSameAsLive && isTestCurrent && lastTest?.result.isPassed === true && deadline !== null && now < deadline);
   /** 「发布」按钮下面的说明 */
   const publishHint = $derived.by(() => {
     if (lastTest !== null && isTestCurrent) {
@@ -110,12 +131,20 @@
       if (!lastTest.result.isPassed) {
         return '测试没通过，不能发布';
       }
-      return canPublish && until !== null ? `测试通过，${formatTime(until)} 前可以发布` : '测试过了 10 分钟，要重新测试才能发布';
+      if (isSameAsLive) {
+        return '测试通过，与当前线上配置一致，无需发布';
+      }
+      return canPublish && until !== null
+        ? `测试通过，${formatTime(until)} 前可点发布（发布后立即生效）`
+        : '测试结果已过 10 分钟有效期，请重新测试后再发布';
     }
     if (probeProblem !== null) {
       return `${probeProblem}，填好才能测试`;
     }
-    return lastTest === null ? '先测试，通过后 10 分钟内可以发布' : '改过了，要重新测试才能发布';
+    if (isSameAsLive) {
+      return '与当前线上配置一致，可直接点「测试」验证，修改后可发布';
+    }
+    return lastTest === null ? '先点「测试」，通过后 10 分钟内可点发布（发布后立即生效）' : '配置已修改，请重新测试后再发布';
   });
 
   // 测试通过后，到了截止时刻刷新一下 now，让「发布」变灰
@@ -282,6 +311,12 @@
           {#if result.error !== null}<p class="problem">{result.error}</p>{/if}
           {#if result.toolCallInput !== null}<p><span class="muted">工具参数</span> <span class="mono">{result.toolCallInput}</span></p>{/if}
           {#if result.reply !== null}<p><span class="muted">回复</span> {result.reply}</p>{/if}
+          {#if result.reasoning}
+            <details class="fold">
+              <summary>思考过程（{result.reasoning.length} 字）</summary>
+              <pre class="reasoning">{result.reasoning}</pre>
+            </details>
+          {/if}
           <p class="muted small">{formatUsage(result)}</p>
         </li>
       {/each}
@@ -336,6 +371,16 @@
     gap: 4px;
     padding: 10px 12px;
     overflow-wrap: anywhere;
+  }
+
+  .reasoning {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    background: var(--surface-sunken);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
   }
 
   @media (max-width: 720px) {

@@ -36,6 +36,10 @@
   /** 不写 ?server= 时看哪套：这一页主要给广州用，默认广州 */
   const DEFAULT_SERVER: ServerId = isServerId('cn') ? 'cn' : 'us';
 
+  /** 复杂算账测试预设：带满减、不参与项与三人 AA，正确答案 82 元，方便对比思考开关的准确度与耗时 */
+  const COMPLEX_PROBE_TEXT =
+    '昨晚和两位朋友吃火锅，菜品 258 元用了满 200 减 30 的券，另点 18 元饮料不参与满减，三人 AA，帮我记一下我自己花的那份';
+
   /** 各地区用的模型服务 */
   const PROVIDER_LABEL: Record<ITierSettings['region'], string> = {
     mainland: '阿里云百炼，只能用通义千问',
@@ -224,7 +228,7 @@
       <p class="page-sub">
         {IS_DEV_ENV
           ? 'dev 环境（mini）的 AI 每一档用什么模型、怎么调，不影响线上'
-          : '各 App 的 AI 每一档用什么模型、怎么调'}；改完先测试，通过后 10 分钟内可以发布
+          : '各 App 的 AI 每一档用什么模型、怎么调'}；改完先测试，通过后 10 分钟内可点发布，发布后立即生效
       </p>
       {#if settings !== null}
         <p class="page-sub">{serverName(server)}：{PROVIDER_LABEL[settings.region]}</p>
@@ -264,13 +268,34 @@
     <p class="empty">加载中…</p>
   {:else if settings !== null && probe !== undefined}
     {@const defaultImage = settings.probeDefaults.image}
+    {@const defaultText = settings.probeDefaults.text}
     <section class="card form" aria-labelledby="probe-title">
       <h2 id="probe-title">测试用的内容</h2>
       <p class="muted">每一档测试时都用这些：文字测试让模型按这句话记一笔，图片测试把这句话和图片一起发过去。改了在这页上一直有效。</p>
-      <label class="form-row">
+      <div class="form-row">
         <span>文字测试</span>
-        <textarea rows="2" maxlength={PROBE_TEXT_MAX} bind:value={probe.text}></textarea>
-      </label>
+        <div class="probe-text-field">
+          <textarea rows="2" aria-label="文字测试" maxlength={PROBE_TEXT_MAX} bind:value={probe.text}></textarea>
+          <div class="inline">
+            <button
+              class="btn"
+              type="button"
+              disabled={probe.text === defaultText}
+              onclick={() => (probe.text = defaultText)}
+            >
+              简单单笔
+            </button>
+            <button
+              class="btn"
+              type="button"
+              disabled={probe.text === COMPLEX_PROBE_TEXT}
+              onclick={() => (probe.text = COMPLEX_PROBE_TEXT)}
+            >
+              复杂算账（应记 82 元）
+            </button>
+          </div>
+        </div>
+      </div>
       <label class="form-row">
         <span>图片测试</span>
         <input type="text" maxlength={PROBE_TEXT_MAX} bind:value={probe.imageText} />
@@ -357,6 +382,12 @@
 </section>
 
 <style>
+  .probe-text-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
   .probe-image {
     max-width: 100%;
     max-height: 160px;
