@@ -28,6 +28,8 @@ export interface IRequestOptions {
   query?: Query;
   /** JSON 请求体 */
   body?: unknown;
+  /** 直接发文件的原始字节，Content-Type 用文件自己的类型；和 body 只能给一个 */
+  file?: File;
 }
 
 /** 接口调用失败 */
@@ -96,6 +98,8 @@ export async function request<T>(backend: IBackend, path: string, options: IRequ
   }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
+  } else if (options.file !== undefined) {
+    headers['Content-Type'] = options.file.type;
   }
 
   let response: Response;
@@ -103,7 +107,7 @@ export async function request<T>(backend: IBackend, path: string, options: IRequ
     response = await fetch(url, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? options.file : JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, 'NETWORK', '网络连接失败，请稍后重试');

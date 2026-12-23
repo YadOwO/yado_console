@@ -37,6 +37,8 @@
   import AgentRunDetail from './modules/agents/RunDetail.svelte';
   import AgentRunList from './modules/agents/RunList.svelte';
   import TierSettings from './modules/ai-model/TierSettings.svelte';
+  import AnnouncementDetail from './modules/announcements/Detail.svelte';
+  import Announcements from './modules/announcements/List.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
   import Memberships from './modules/memberships/Memberships.svelte';
@@ -175,6 +177,18 @@
               <span>会员</span>
             </span>
           </a>
+          <a
+            class="nav-item"
+            href="/announcements"
+            aria-current={route.name === 'announcements' || route.name === 'announcement' ? 'page' : undefined}
+          >
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M4.5 10v4h3l8 4.5v-13l-8 4.5zM18.5 9.5a4 4 0 0 1 0 5" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+              <span>公告</span>
+            </span>
+          </a>
           <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
             <span class="nav-label">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -246,6 +260,12 @@
         <IconLibrary />
       {:else if route.name === 'memberships'}
         <Memberships />
+      {:else if route.name === 'announcements'}
+        <Announcements />
+      {:else if route.name === 'announcement'}
+        {#key route.id}
+          <AnnouncementDetail id={route.id} />
+        {/key}
       {:else if route.name === 'aiModel'}
         <TierSettings />
       {:else if route.name === 'agents'}

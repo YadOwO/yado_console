@@ -61,12 +61,17 @@ export type Route =
   | { name: 'agentLessons' }
   | { name: 'subscriptionIcons' }
   | { name: 'memberships' }
+  | { name: 'announcements' }
+  | { name: 'announcement'; id: string }
   | { name: 'aiModel' }
   | { name: 'callback' }
   | { name: 'notFound' };
 
 /** 对话详情的路径：/feedback/conversations/<对话 ID> */
 const CONVERSATION_PATH = /^\/feedback\/conversations\/([0-9a-f-]{36})$/i;
+
+/** 一条公告「谁看了」的路径：/announcements/<公告 ID> */
+const ANNOUNCEMENT_PATH = /^\/announcements\/([0-9a-f-]{36})$/i;
 
 /** agent 运行详情的路径：/agents/runs/<机器 ID>/<运行 ID> */
 const AGENT_RUN_PATH = /^\/agents\/runs\/([a-z0-9-]{1,40})\/([\w.-]{1,200})$/;
@@ -100,6 +105,13 @@ export function matchRoute(path: string): Route {
   }
   if (path === '/memberships') {
     return { name: 'memberships' };
+  }
+  if (path === '/announcements') {
+    return { name: 'announcements' };
+  }
+  const announcementId = ANNOUNCEMENT_PATH.exec(path)?.[1];
+  if (announcementId !== undefined) {
+    return { name: 'announcement', id: announcementId.toLowerCase() };
   }
   if (path === '/ai-model') {
     return { name: 'aiModel' };

@@ -1,0 +1,197 @@
+/**
+ * 公告的管理接口与类型，结构与 yado_hub 的 /v1/admin/announcements 保持一致。
+ */
+import type { ProductCode, ServerId } from '../../lib/config';
+import { HUBS } from '../../lib/hub';
+import { request } from '../../lib/http';
+
+/** 公告类型 */
+export type AnnouncementType = 'feature' | 'notice' | 'greeting' | 'gift';
+
+/** App 的界面语言 */
+export type Language = 'zh-Hans' | 'zh-Hant' | 'en';
+
+/** 外观 */
+export type Appearance = 'light' | 'dark';
+
+/** 一种语言的标题和正文 */
+export interface IText {
+  title: string;
+  body: string | null;
+}
+
+/** 一种外观的视频和静态图 */
+export interface IClip {
+  videoUrl: string;
+  imageUrl: string;
+}
+
+/** 一种语言的视频；没有深色时 App 用浅色 */
+export interface IMedia {
+  light: IClip;
+  dark: IClip | null;
+}
+
+/** 主按钮去哪 */
+export type Action = { kind: 'page'; page: string } | { kind: 'web'; url: string };
+
+/** 礼物 */
+export interface IGift {
+  points: number;
+  pointsValidDays: number;
+  membershipDays: number;
+  allowsNewAccounts: boolean;
+}
+
+/** 公告的内容 */
+export interface IContent {
+  texts: { 'zh-Hans': IText } & Partial<Record<Language, IText>>;
+  media: Partial<Record<Language, IMedia>> | null;
+  action: Action | null;
+  gift: IGift | null;
+}
+
+/** 发布请求 */
+export interface IPublishRequest extends IContent {
+  id: string;
+  product: ProductCode;
+  type: AnnouncementType;
+  minVersion: string | null;
+  endsAt: string | null;
+  recipients: string[] | null;
+}
+
+/** 列表里的一条，带统计 */
+export interface IAnnouncement extends IContent {
+  id: string;
+  seq: number;
+  product: ProductCode;
+  type: AnnouncementType;
+  minVersion: string | null;
+  audience: 'all' | 'users';
+  recipientCount: number;
+  createdAt: string;
+  endsAt: string | null;
+  stoppedAt: string | null;
+  stats: {
+    shown: number;
+    primary: number;
+    dismiss: number;
+    claimed: number;
+    guestShown: number;
+    guestPrimary: number;
+    guestDismiss: number;
+  };
+}
+
+/** 一个用户看这条公告的情况 */
+export interface IReceipt {
+  seq: number;
+  userId: string;
+  shownAt: string | null;
+  action: 'primary' | 'dismiss' | null;
+  actionAt: string | null;
+  claimedAt: string | null;
+  appVersion: string | null;
+}
+
+/** 核对名单的结果 */
+export interface IResolvedUsers {
+  found: { userId: string; label: string }[];
+  missing: string[];
+}
+
+/** 类型的名字，也是弹层顶上的小字 */
+export const TYPE_LABELS: Record<AnnouncementType, string> = { feature: '新功能', notice: '通知', greeting: '祝福', gift: '礼物' };
+
+/** 语言的名字 */
+export const LANGUAGES: readonly { id: Language; name: string }[] = [
+  { id: 'zh-Hans', name: '简体' },
+  { id: 'zh-Hant', name: '繁体' },
+  { id: 'en', name: '英文' },
+];
+
+/** App 内能打开的页面，和 yadoA 的 AnnouncementPage 一致；新加的写明从哪个版本开始认识 */
+export const APP_PAGES: readonly { id: string; name: string }[] = [
+  { id: 'budget', name: '预算（1.8 起）' },
+  { id: 'beanShelf', name: '豆架（1.8 起）' },
+  { id: 'bills', name: '账单（1.8 起）' },
+  { id: 'subscriptions', name: '订阅（1.8 起）' },
+  { id: 'membership', name: '会员（1.8 起）' },
+  { id: 'aiPoints', name: 'AI 点数（1.8 起）' },
+  { id: 'checkIn', name: '签到（1.8 起）' },
+];
+
+/** 接口路径 */
+const PATH = '/v1/admin/announcements';
+
+/** 一次核对多少个，和 yado_hub 的上限一致 */
+const RESOLVE_BATCH = 100;
+
+/** 取一页公告，新的在前 */
+export function fetchAnnouncements(
+  server: ServerId,
+  product: ProductCode,
+  before?: number,
+): Promise<{ items: IAnnouncement[]; nextBefore: number | null }> {
+  return request(HUBS[server], PATH, { query: { product, before } });
+}
+
+/** 发布；同一 ID 重发返回原来那条 */
+export function publishAnnouncement(server: ServerId, body: IPublishRequest): Promise<IAnnouncement> {
+  return request(HUBS[server], PATH, { method: 'POST', body });
+}
+
+/** 停用，不能恢复 */
+export function stopAnnouncement(server: ServerId, id: string): Promise<IAnnouncement> {
+  return request(HUBS[server], `${PATH}/${id}/stop`, { method: 'POST' });
+}
+
+/** 传一个视频或图片，返回公开地址 */
+export async function uploadMedia(server: ServerId, product: ProductCode, file: File): Promise<string> {
+  const { url } = await request<{ url: string }>(HUBS[server], `${PATH}/media`, { method: 'POST', query: { product }, file });
+  return url;
+}
+
+/** 取一条公告和看过（或还没看到）的人 */
+export function fetchReceipts(
+  server: ServerId,
+  id: string,
+  filter: 'seen' | 'unseen',
+  before?: number,
+): Promise<{ announcement: IAnnouncement; items: IReceipt[]; nextBefore: number | null }> {
+  return request(HUBS[server], `${PATH}/${id}/receipts`, { query: { filter, before, limit: 50 } });
+}
+
+/** 把邮箱、用户名、用户 ID 换成用户，分批查 */
+export async function resolveUsers(server: ServerId, entries: readonly string[]): Promise<IResolvedUsers> {
+  const found = new Map<string, string>();
+  const missing: string[] = [];
+  for (let start = 0; start < entries.length; start += RESOLVE_BATCH) {
+    const part = await request<IResolvedUsers>(HUBS[server], `${PATH}/resolve-users`, {
+      method: 'POST',
+      body: { entries: entries.slice(start, start + RESOLVE_BATCH) },
+    });
+    part.found.forEach((user) => found.set(user.userId, user.label));
+    missing.push(...part.missing);
+  }
+  return { found: [...found].map(([userId, label]) => ({ userId, label })), missing };
+}
+
+/** 公告此刻的状态 */
+export function stateOf(item: IAnnouncement): { label: string; tone: 'resolved' | 'neutral' } {
+  if (item.stoppedAt !== null) {
+    return { label: '已停用', tone: 'neutral' };
+  }
+  if (item.endsAt !== null && new Date(item.endsAt) <= new Date()) {
+    return { label: '已结束', tone: 'neutral' };
+  }
+  return { label: '生效中', tone: 'resolved' };
+}
+
+/** 礼物的一句话，如「60 点 + 7 天会员」 */
+export function giftText(gift: IGift): string {
+  return [gift.points > 0 ? `${gift.points} 点` : '', gift.membershipDays > 0 ? `${gift.membershipDays} 天会员` : '']
+    .filter((part) => part !== '')
+    .join(' + ');
+}

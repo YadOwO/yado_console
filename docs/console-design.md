@@ -196,3 +196,16 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
   - 新后端需要在 `auth.ts` 的 resources 里加上它的 API 资源，在 nginx 的 CSP `connect-src` 里加上它的地址。
 - **管理员名单改用 Logto 角色（RBAC）**：yado_ai 是第二个有管理接口的后端，2026-12-14 维护者决定先照抄一份 `ADMIN_USER_IDS`
   （只有一个管理员，改 RBAC 要动两台 Logto 和 hub）。管理员多了或后端再多时再改，届时不再在每个后端各维护一份。
+
+## 公告
+
+用户打开芽豆账本时弹出来的公告，数据在各台 yado_hub（`/v1/admin/announcements/*`），美国、广州分开看。
+
+- 列表（`announcements/List.svelte`）：给谁看、什么版本起、状态、多少人看到和点了；「停用」要点两下，停用后不能恢复。
+- 写公告（`Composer.svelte`）：左边填、右边预览（`Preview.svelte`，版式照 App 的弹层），发布前写明发到哪、给谁看。
+  - 选两台时用同一个公告 ID 先后发；有一台没成功时内容锁住，只重试没成功的那台。
+  - 指定用户只能选一台（两台的账号不通用），名单先「核对」再发，可以一键填入有效会员。
+  - 视频和静态图一次全选，按文件名认语言和深浅色（`clips.ts`），如 `zh-Hans-light.mp4`、`zh-Hans-light.png`。
+  - 能跳转的 App 页面在 `api.ts` 的 `APP_PAGES`，和 yadoA 的 `AnnouncementPage` 一致；App 不认识的页面不显示按钮。
+- 谁看了（`Detail.svelte`）：登录用户一人一行；没登录的只有总数。指定用户的公告还能看谁没看到。
+- 预览本地选的视频用 `blob:` 地址，nginx 的 CSP `media-src`、`img-src` 要放行。
