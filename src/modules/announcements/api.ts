@@ -95,6 +95,9 @@ export interface IReceipt {
   appVersion: string | null;
 }
 
+/** 看「谁看了」时的筛选：seen 看到了，unseen 名单里还没看到的 */
+export type ReceiptFilter = 'seen' | 'unseen';
+
 /** 核对名单的结果 */
 export interface IResolvedUsers {
   found: { userId: string; label: string }[];
@@ -128,6 +131,9 @@ const PATH = '/v1/admin/announcements';
 /** 一次核对多少个，和 yado_hub 的上限一致 */
 const RESOLVE_BATCH = 100;
 
+/** 一条公告最多点名发给多少人，和 yado_hub 的上限一致 */
+export const MAX_RECIPIENTS = 1000;
+
 /** 取一页公告，新的在前 */
 export function fetchAnnouncements(
   server: ServerId,
@@ -157,7 +163,7 @@ export async function uploadMedia(server: ServerId, product: ProductCode, file: 
 export function fetchReceipts(
   server: ServerId,
   id: string,
-  filter: 'seen' | 'unseen',
+  filter: ReceiptFilter,
   before?: number,
 ): Promise<{ announcement: IAnnouncement; items: IReceipt[]; nextBefore: number | null }> {
   return request(HUBS[server], `${PATH}/${id}/receipts`, { query: { filter, before, limit: 50 } });

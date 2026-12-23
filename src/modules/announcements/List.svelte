@@ -35,6 +35,7 @@
       items = [];
       nextBefore = null;
       needsSignIn = false;
+      stoppingId = null;
     }
     try {
       if (target !== 'us' && !(await isAuthenticated(target))) {
@@ -116,7 +117,7 @@
       <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
     </div>
   {:else if items.length === 0}
-    <p class="empty">{isLoading ? '加载中…' : '还没有发过公告'}</p>
+    {#if errorText === null}<p class="empty">{isLoading ? '加载中…' : '还没有发过公告'}</p>{/if}
   {:else}
     <ul class="list">
       {#each items as item (item.id)}

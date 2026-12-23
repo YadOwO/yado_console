@@ -9,7 +9,7 @@
   import { errorMessage } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { queryParam } from '../../lib/router.svelte';
-  import { fetchReceipts, type IAnnouncement, type IReceipt } from './api';
+  import { fetchReceipts, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
 
   const { id }: { id: string } = $props();
 
@@ -18,7 +18,7 @@
   let announcement = $state<IAnnouncement | null>(null);
   let items = $state<IReceipt[]>([]);
   let users = $state<Record<string, IAdminUserProfile>>({});
-  let filter = $state<'seen' | 'unseen'>('seen');
+  let filter = $state<ReceiptFilter>('seen');
   let nextBefore = $state<number | null>(null);
   let isLoading = $state(true);
   let errorText = $state<string | null>(null);
@@ -94,7 +94,9 @@
   </header>
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
   {#if items.length === 0}
-    <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>
+    {#if errorText === null}
+      <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>
+    {/if}
   {:else}
     <ul class="list">
       {#each items as item (item.userId)}

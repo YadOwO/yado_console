@@ -6,6 +6,7 @@
    * 哪台没成功就只重试哪台；有一台已经发出去后内容锁住，免得两台不一样。
    * 点名发送只能选一台：两台的账号互不相通。
    */
+  import { isAuthenticated } from '../../lib/auth';
   import { HAS_SERVER_SWITCH, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { errorMessage } from '../../lib/http';
   import { fetchMemberships } from '../memberships/api';
@@ -13,6 +14,7 @@
     APP_PAGES,
     giftText,
     LANGUAGES,
+    MAX_RECIPIENTS,
     publishAnnouncement,
     resolveUsers,
     TYPE_LABELS,
@@ -61,6 +63,8 @@
   let gift = $state({ points: 0, pointsValidDays: 30, membershipDays: 0, allowsNewAccounts: false });
   let minVersion = $state('');
   let endsAt = $state('');
+  /** 选「通知」时自动填的结束时间，换成别的类型时只清掉它，不动手填的 */
+  let defaultEndsAt = '';
   let isTargeted = $state(false);
   let names = $state('');
   let resolved = $state<IResolvedUsers | null>(null);
@@ -85,6 +89,11 @@
     previewLanguage === 'zh-Hant' && texts['zh-Hant'].title.trim() === '' ? texts['zh-Hans'] : texts[previewLanguage],
   );
 
+  /** 是不是范围内的整数；数字框清空后的值是 null，也算不是 */
+  function isWhole(value: number, min: number, max: number): boolean {
+    return Number.isInteger(value) && value >= min && value <= max;
+  }
+
   /** 还差什么；都齐了为 null */
   const problem = $derived.by(() => {
     if (texts['zh-Hans'].title.trim() === '') return '还没写简体标题';
@@ -96,12 +105,18 @@
     if (type === 'feature' && minVersion.trim() === '') return '新功能要填最低版本';
     if (minVersion.trim() !== '' && !/^\d+(\.\d+){0,2}$/.test(minVersion.trim())) return '版本号要像 1.8 或 1.8.1';
     if (!sendsGift && actionKind === 'web' && !url.trim().startsWith('https://')) return '网页地址要以 https:// 开头';
+    if (sendsGift && !isWhole(gift.points, 0, 2000)) return '点数要填 0 到 2000 的整数';
+    if (sendsGift && !isWhole(gift.pointsValidDays, 1, 366)) return '点数有效天数要填 1 到 366 的整数';
+    if (sendsGift && !isWhole(gift.membershipDays, 0, 366)) return '会员天数要填 0 到 366 的整数';
     if (sendsGift && gift.points <= 0 && gift.membershipDays <= 0) return '点数和会员天数至少送一样';
     if (endsAt !== '' && new Date(endsAt) <= new Date()) return '结束时间已经过了';
     if (grouped.problem !== null) return grouped.problem;
     if (targets.length === 0) return '还没选发到哪台服务器';
     if (isTargeted && targets.length > 1) return '指定用户时只能选一台服务器，两台的账号不通用';
     if (isTargeted && (resolved === null || resolved.found.length === 0)) return '还没核对名单';
+    if (isTargeted && resolved !== null && resolved.found.length > MAX_RECIPIENTS) {
+      return `名单有 ${resolved.found.length} 人，一条最多发给 ${MAX_RECIPIENTS} 人，请分几条发`;
+    }
     return null;
   });
 
@@ -118,13 +133,16 @@
       .join('，'),
   );
 
-  /** 换类型时带上这类的默认值 */
+  /** 换类型时带上这类的默认值，去掉上一类自动填的 */
   function selectType(next: AnnouncementType): void {
     type = next;
     if (next === 'notice' && endsAt === '') {
       const date = new Date(Date.now() + NOTICE_DAYS * 86_400_000);
       // datetime-local 要本地时间，先扣掉时差再截
-      endsAt = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      defaultEndsAt = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      endsAt = defaultEndsAt;
+    } else if (next !== 'notice' && endsAt !== '' && endsAt === defaultEndsAt) {
+      endsAt = '';
     }
   }
 
@@ -179,6 +197,18 @@
   /** 发到还没成功的服务器 */
   function publish(): Promise<void> {
     return run(async () => {
+      const pending = targets.filter((item) => !published.includes(item));
+      // 发之前先看要发的几台都登录了没有：发出去一台内容就锁住，不能等发到一半才发现另一台没登录
+      const signedOut: ServerId[] = [];
+      for (const target of pending) {
+        if (!(await isAuthenticated(target))) {
+          signedOut.push(target);
+        }
+      }
+      if (signedOut.length > 0) {
+        const missing = signedOut.map(serverName).join('和');
+        throw new Error(`还没登录${missing}，先在新标签页打开公告页、切到${missing}登录，再回来点发布`);
+      }
       const content: Partial<Record<Language, { title: string; body: string | null }>> = {};
       for (const { id: language } of LANGUAGES) {
         const title = texts[language].title.trim();
@@ -187,7 +217,7 @@
         }
       }
       const failures: string[] = [];
-      for (const target of targets.filter((item) => !published.includes(item))) {
+      for (const target of pending) {
         try {
           const media: IContent['media'] = await uploadClips(target, PRODUCT, grouped.clips);
           await publishAnnouncement(target, {
@@ -304,7 +334,7 @@
       <div class="form-row">
         <span>名单</span>
         <div>
-          <textarea bind:value={names} oninput={() => (resolved = null)} rows="4" aria-label="名单" placeholder="邮箱、用户名或用户 ID，一行一个，最多 1000 个"></textarea>
+          <textarea bind:value={names} oninput={() => (resolved = null)} rows="4" aria-label="名单" placeholder="邮箱、用户名或用户 ID，一行一个，最多 {MAX_RECIPIENTS} 个"></textarea>
           <div class="inline">
             <button class="btn" type="button" onclick={() => void checkNames()}>核对名单</button>
             <button class="btn" type="button" onclick={() => void fillMembers()}>填入有效会员</button>
