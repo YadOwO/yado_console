@@ -88,7 +88,7 @@
   <header class="page-header wraps">
     <div class="page-title">
       <h1>公告</h1>
-      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次。发布后不能改，只能停用</p>
+      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物隔天再提醒，最多三次。发布后不能改，只能停用</p>
     </div>
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => navigate(id === 'us' ? '/announcements' : `/announcements?server=${id}`, { replace: true })} />
