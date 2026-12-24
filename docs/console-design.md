@@ -8,8 +8,8 @@
 - 用芽豆统一登录（Logto）登录。管理员资格由各后端判断：yado_hub、yado_ai 各有一份 `ADMIN_USER_IDS`，同一台服务器上填同一份。
   进不进管理端看 yado_hub；订阅图标页的接口由 yado_ai 自己判断。
 - 线上有美国、广州两套服务器（中国大陆的账号在广州），各有一套 Logto 和 yado_hub，数据互不相通。管理端以美国为主：
-  进管理端登录美国，Agent 只看美国；意见反馈、订阅图标页顶上可以切到广州（地址栏 `?server=cn`），AI 模型页默认就是广州（`?server=us` 看美国），
-  第一次切过去要用广州的管理员账号再登录一次。
+  进管理端登录美国，Agent 只看美国；意见反馈、会员、公告、订阅图标、AI 模型页默认看广州，顶上可以切到美国（地址栏 `?server=us`），
+  第一次看广州要用广州的管理员账号再登录一次。
   两套的「芽豆管理端」应用 App ID 相同，SDK 按 App ID 存 token，所以广州的客户端换了带 `:cn` 的存储名（见 `lib/auth.ts`）。
   退出时两套都退：先退广州，回到首页再接着退美国。侧栏的待处理数是两套加起来的。
 
@@ -40,7 +40,7 @@
 | --- | --- |
 | 登录 | 用芽豆账号登录；不是管理员的账号提示没有权限 |
 | 反馈单列表 | 按状态（待处理 / 已处理 / 全部）和产品筛选，按最新消息倒序；侧栏显示待处理数 |
-| 对话详情 | 用户全部历史消息，按反馈单分段，附设备信息；可以回复、回复并标记已处理、标记已处理 / 重新打开 |
+| 对话详情 | 用户全部历史消息，按反馈单分段，附设备信息和用户发来的图片（点开看原图，180 天后过期）；可以回复、回复并标记已处理、标记已处理 / 重新打开 |
 
 - 对话页打开时，每 15 秒拉一次新消息（页面可见时才拉），回到页面时立即拉一次。
 - 回复的消息 ID 由前端生成，重试时沿用同一个，网络抖动也不会重复回复。
@@ -108,10 +108,11 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 定时刷新 | `lib/poll.ts` | 页面可见时定时做一件事，切回页面时补一次 |
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
 | 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
-| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`parseServer`，`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]`；`parseServer` 读地址栏 ?server=，可传缺省服务器 |
-| 服务器切换 | `lib/ServerSwitch.svelte` | 美国 / 广州切换按钮（只有一套服务器时不显示），可传 `badge` 在名字后加角标 |
+| 两套服务器 | `lib/config.ts` 的 `SERVERS`、`parseServer`，`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]`；`DEFAULT_SERVER` 是默认看的那套（广州），`parseServer` 读地址栏 ?server=，`withServer` 拼带服务器的站内地址 |
+| 服务器切换 | `lib/ServerSwitch.svelte` | 广州 / 美国切换按钮（只有一套服务器时不显示），可传 `badge` 在名字后加角标 |
 | yado_ai 的错误说明 | `lib/ai.ts` 的 `describeAiError` | 不在某台 yado_ai 管理员名单里时说清楚改哪台，其他错误用后端的提示 |
 | 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
+| 取要登录的文件 | `lib/http.ts` 的 `requestBlob` | 带登录凭证取回图片等文件，再用 `blob:` 地址显示（反馈图片） |
 | 读本地文件 | `lib/file.ts` 的 `readAsDataUrl` | 把选的文件读成 data: 地址（上传图标、换测试图片） |
 | 登录另一套 | `app.css` 的 `.empty.sign-in` | 没登录广州（或登录时还没申请这个后端）时，一句说明加一个「登录广州」按钮 |
 
@@ -184,7 +185,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 - 顶部四张统计卡只统计当前服务器**正式环境（Production）当前有效**的会员：有效总数（拆年付/月付，沙盒单独注记不计入收入）、
   实付人数（拆年付/月付）、当期实付收入（按币种汇总，服务端用整数精确格式化）、兑换码/赠送人数（附未记录/已过期/已退款数）。
-- 筛选条件放在地址栏（`?server=&status=&period=&billing=&env=`），默认只看当前有效；支持切换美国/广州、有效/全部/已过期/已退款、
+- 筛选条件放在地址栏（`?server=&status=&period=&billing=&env=`），默认只看当前有效；支持切换广州/美国、有效/全部/已过期/已退款、
   年付/月付、实付/兑换码赠送/未记录、正式/沙盒。
 - 每行展示用户资料与可点击复制的 userId / 最新交易号、方案与状态、当期开通→到期（按浏览器本地时区带年份显示）、累计已发月度点数，
   以及醒目的实付金额（如 `¥88`、`¥6`）或兑换码标识（如 `Self gift 1y` · `¥0`），未回填的历史记录明确标「未记录」。

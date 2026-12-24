@@ -12,6 +12,7 @@
   import {
     isProductCode,
     PRODUCTS,
+    DEFAULT_SERVER,
     parseServer,
     productName,
     serverName,
@@ -59,10 +60,10 @@
     return isProductCode(value) ? value : 'all';
   }
 
-  /** 修改筛选条件，写回地址栏；服务器选美国时不写，和以前的地址一致 */
+  /** 修改筛选条件，写回地址栏；默认的那套服务器不写 */
   function setFilter(nextServer: ServerId, nextStatus: StatusFilter, nextProduct: ProductCode | 'all'): void {
     const params = new URLSearchParams();
-    if (nextServer !== 'us') {
+    if (nextServer !== DEFAULT_SERVER) {
       params.set('server', nextServer);
     }
     if (nextStatus !== 'pending') {

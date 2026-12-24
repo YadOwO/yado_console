@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
 
   import { isAuthenticated, signIn } from '../../lib/auth';
-  import { parseServer, serverName, type ServerId } from '../../lib/config';
+  import { parseServer, serverName, withServer, type ServerId } from '../../lib/config';
   import { formatTime } from '../../lib/format';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -88,7 +88,7 @@
       <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物隔天再提醒，最多三次。发布后不能改，只能停用</p>
     </div>
     <div class="filters">
-      <ServerSwitch {server} onSelect={(id) => navigate(id === 'us' ? '/announcements' : `/announcements?server=${id}`, { replace: true })} />
+      <ServerSwitch {server} onSelect={(id) => navigate(withServer('/announcements', id), { replace: true })} />
       {#if !isComposing && !needsSignIn}
         <button class="btn btn-primary" type="button" onclick={() => (isComposing = true)}>写公告</button>
       {/if}
@@ -139,7 +139,7 @@
             {/if}
           </p>
           <div class="btn-row">
-            <a class="btn" href="/announcements/{item.id}{server === 'us' ? '' : `?server=${server}`}">谁看了</a>
+            <a class="btn" href={withServer(`/announcements/${item.id}`, server)}>谁看了</a>
             {#if state.tone === 'resolved'}
               <button class="btn danger" type="button" onclick={() => void stop(item)}>停用</button>
             {/if}

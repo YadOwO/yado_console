@@ -3,13 +3,13 @@
    * 对话详情：一个用户在一个产品下的全部消息，按反馈单分段，可以回复和修改最新一单的状态。
    *
    * 打开期间每 15 秒（页面可见时）拉一次最新消息，回到页面时立即拉一次。
-   * 对话在哪套服务器由地址栏的 ?server= 决定（列表页生成链接时带上），美国不写。
+   * 对话在哪套服务器由地址栏的 ?server= 决定（列表页生成链接时带上），默认的广州不写。
    */
   import { onMount, tick } from 'svelte';
 
   import { refreshBadges } from '../../lib/admin-status.svelte';
   import { signIn } from '../../lib/auth';
-  import { parseServer, productName, serverName } from '../../lib/config';
+  import { DEFAULT_SERVER, parseServer, productName, serverName } from '../../lib/config';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
@@ -28,6 +28,7 @@
     type ITicket,
     type TicketStatus,
   } from './api';
+  import FeedbackImage from './FeedbackImage.svelte';
   import { queryParam } from '../../lib/router.svelte';
   import { listHrefFor } from './nav';
 
@@ -308,7 +309,7 @@
     <a class="back muted" href={backHref}>← 反馈列表</a>
     {#if conversation !== null}
       <div class="who">
-        {#if server !== 'us'}
+        {#if server !== DEFAULT_SERVER}
           <span class="tag">{serverName(server)}</span>
         {/if}
         <span class="tag">{productName(conversation.product)}</span>
@@ -374,7 +375,16 @@
           </div>
         {:else}
           <div class="message" class:from-admin={row.message.sender === 'admin'}>
-            <div class="bubble">{row.message.content}</div>
+            {#if row.message.images !== undefined && row.message.images.length > 0}
+              <div class="images">
+                {#each row.message.images as image (image.id)}
+                  <FeedbackImage {server} {image} />
+                {/each}
+              </div>
+            {/if}
+            {#if row.message.hasText !== false}
+              <div class="bubble">{row.message.content}</div>
+            {/if}
             <div class="meta muted">
               <time datetime={row.message.createdAt} title={formatFullTime(row.message.createdAt)}>
                 {formatTime(row.message.createdAt)}
@@ -525,6 +535,13 @@
   .message.from-admin {
     align-items: flex-end;
     align-self: flex-end;
+  }
+
+  .images {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
   }
 
   .bubble {

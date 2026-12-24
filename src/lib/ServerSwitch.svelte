@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * 美国 / 广州服务器切换按钮；只配了一套服务器时不显示。
+   * 广州 / 美国服务器切换按钮；只配了一套服务器时不显示。
    */
   import type { Snippet } from 'svelte';
 
