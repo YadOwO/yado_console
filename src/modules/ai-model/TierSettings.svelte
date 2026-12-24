@@ -42,7 +42,7 @@
 
   /** 各地区用的模型服务 */
   const PROVIDER_LABEL: Record<ITierSettings['region'], string> = {
-    mainland: '阿里云百炼，只能用通义千问',
+    mainland: '阿里云百炼的通义千问；DeepSeek 档走 DeepSeek 官网',
     global: 'OpenRouter',
   };
 
