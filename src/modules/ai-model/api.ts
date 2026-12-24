@@ -1,7 +1,7 @@
 /**
  * AI 模型的管理接口：yado_ai `/v1/admin/ai/tiers` 和 `/v1/admin/ai/pause`，结构以 yado_ai 的 openapi.json 为准。
  *
- * 各 App 的 AI 分几档（standard 普通、precise 精准，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
+ * 各 App 的 AI 分几档（standard 普通、precise 精准、deepseek 会员专属，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
  * 发布前要先拿这份 JSON 测试一次（文字记账、看图记账各调一次模型），通过后 10 分钟内可以发布这一份，JSON 改过要重新测；
  * 发布过的可以退回上一版，不用测试。
  *
@@ -19,7 +19,7 @@ export type TierConfig = Record<string, unknown>;
 
 /** 一档 AI 的设置 */
 export interface ITier {
-  /** 档位代号：standard 普通、precise 精准；以后可能更多，原样显示 */
+  /** 档位代号：standard 普通、precise 精准、deepseek 会员专属；以后可能更多，原样显示 */
   tier: string;
   /** 现在在用的配置 */
   config: TierConfig;
@@ -65,7 +65,7 @@ export interface IProbe {
 
 /** 一台服务器上各档 AI 的设置 */
 export interface ITierSettings {
-  /** mainland 中国大陆（阿里云百炼，只能用通义千问），global 海外（OpenRouter） */
+  /** mainland 中国大陆（阿里云百炼，只能用通义千问；deepseek 档走 DeepSeek 官网），global 海外（OpenRouter） */
   region: 'mainland' | 'global';
   tiers: ITier[];
   /** 这台能写哪些字段、哪些是定死的，一行一句 */
@@ -114,6 +114,8 @@ export function tierLabel(tier: string): string {
       return '普通';
     case 'precise':
       return '精准';
+    case 'deepseek':
+      return 'DeepSeek（会员专属）';
     default:
       return tier;
   }
