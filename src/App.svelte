@@ -36,6 +36,7 @@
   import AgentOverview from './modules/agents/Overview.svelte';
   import AgentRunDetail from './modules/agents/RunDetail.svelte';
   import AgentRunList from './modules/agents/RunList.svelte';
+  import ImproveCases from './modules/ai-improve/ImproveCases.svelte';
   import TierSettings from './modules/ai-model/TierSettings.svelte';
   import AnnouncementDetail from './modules/announcements/Detail.svelte';
   import Announcements from './modules/announcements/List.svelte';
@@ -212,6 +213,14 @@
               <span>AI 模型</span>
             </span>
           </a>
+          <a class="nav-item" href="/ai-improve" aria-current={route.name === 'aiImprove' ? 'page' : undefined}>
+            <span class="nav-label">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M6 4.5h12v15H6zM9.5 9.5l5 5M14.5 9.5l-5 5" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+              <span>AI 错题</span>
+            </span>
+          </a>
         {/if}
         <a class="nav-item" href="/agents" aria-current={isAgentPage ? 'page' : undefined}>
           <span class="nav-label">
@@ -268,6 +277,8 @@
         {/key}
       {:else if route.name === 'aiModel'}
         <TierSettings />
+      {:else if route.name === 'aiImprove'}
+        <ImproveCases />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}
