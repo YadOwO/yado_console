@@ -22,7 +22,7 @@
   import { iconIssues } from '../../lib/admin-status.svelte';
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
-  import { parseServer, serverName, type ServerId } from '../../lib/config';
+  import { DEFAULT_SERVER, parseServer, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -121,7 +121,7 @@
   /** 修改筛选条件，写回地址栏；默认值不写 */
   function setFilter(next: IFilter): void {
     const params = new URLSearchParams();
-    if (next.server !== 'us') {
+    if (next.server !== DEFAULT_SERVER) {
       params.set('server', next.server);
     }
     if (next.group !== 'pending') {
