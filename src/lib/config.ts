@@ -52,11 +52,12 @@ export const CN_LOGTO_ADMIN_URL: string | null = IS_DEV_ENV
  * 线上的两套服务器：美国放中国大陆以外的账号，广州放中国大陆的账号，账号和数据互不相通，各有一套 Logto 和 yado_hub。
  *
  * 管理端以美国为主：登录、管理员校验和 Agent 都只看美国；意见反馈、订阅图标、AI 模型可以切到广州，广州要另外登录一次。
+ * 页面上按这里的顺序排（切换按钮、公告发到哪、AI 暂停、侧栏的 Logto 入口），广州在前；默认打开哪套和顺序无关，见 parseServer。
  * 广州的 Logto 是从美国复制出来的，「芽豆管理端」应用的 App ID、回调地址和 API 资源标识都和美国相同。
  */
 const ALL_SERVERS = [
-  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT, logtoAdminUrl: LOGTO_ADMIN_URL },
   { id: 'cn', name: '广州', logtoEndpoint: CN_LOGTO_ENDPOINT, logtoAdminUrl: CN_LOGTO_ADMIN_URL },
+  { id: 'us', name: '美国', logtoEndpoint: LOGTO_ENDPOINT, logtoAdminUrl: LOGTO_ADMIN_URL },
 ] as const;
 
 /** 服务器代号：us 美国，cn 广州 */
@@ -76,7 +77,7 @@ export const SERVERS: readonly IServer[] = IS_DEV_ENV
   ? [{ id: 'us', name: 'dev', logtoEndpoint: LOGTO_ENDPOINT, logtoAdminUrl: null }]
   : ALL_SERVERS;
 
-/** 是否有多套服务器可以切换；dev 只有一套，页面不显示「美国 / 广州」切换 */
+/** 是否有多套服务器可以切换；dev 只有一套，页面不显示「广州 / 美国」切换 */
 export const HAS_SERVER_SWITCH: boolean = SERVERS.length > 1;
 
 /** 判断是否为这个管理端能连的服务器代号；dev 里 cn 不算，地址栏带 ?server=cn 也会回到 dev */
