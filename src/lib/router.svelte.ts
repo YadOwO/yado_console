@@ -64,6 +64,7 @@ export type Route =
   | { name: 'announcements' }
   | { name: 'announcement'; id: string }
   | { name: 'aiModel' }
+  | { name: 'aiImprove' }
   | { name: 'callback' }
   | { name: 'notFound' };
 
@@ -115,6 +116,9 @@ export function matchRoute(path: string): Route {
   }
   if (path === '/ai-model') {
     return { name: 'aiModel' };
+  }
+  if (path === '/ai-improve') {
+    return { name: 'aiImprove' };
   }
   const agentPage = AGENT_PAGES[path];
   if (agentPage !== undefined) {
