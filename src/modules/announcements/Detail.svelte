@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
 
   import { signIn } from '../../lib/auth';
-  import { parseServer, serverName } from '../../lib/config';
+  import { parseServer, serverName, withServer } from '../../lib/config';
   import { formatFullTime } from '../../lib/format';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
@@ -79,7 +79,7 @@
 </script>
 
 <section class="page">
-  <a class="back" href="/announcements{server === 'us' ? '' : `?server=${server}`}" data-back>返回</a>
+  <a class="back" href={withServer('/announcements', server)} data-back>返回</a>
   <header class="page-header wraps">
     <div class="page-title">
       <h1>{announcement?.texts['zh-Hans'].title ?? '公告'}</h1>

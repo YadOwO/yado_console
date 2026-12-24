@@ -11,7 +11,7 @@
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { parseServer, productName, serverName, type ServerId } from '../../lib/config';
+  import { DEFAULT_SERVER, parseServer, productName, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime, formatYearDate, localTimeZoneLabel } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
@@ -122,7 +122,7 @@
   /** 把筛选条件写回地址栏，默认值省略 */
   function setFilter(next: IFilter): void {
     const params = new URLSearchParams();
-    if (next.server !== 'us') params.set('server', next.server);
+    if (next.server !== DEFAULT_SERVER) params.set('server', next.server);
     if (next.status !== 'active') params.set('status', next.status);
     if (next.period !== 'all') params.set('period', next.period);
     if (next.billingKind !== 'all') params.set('billing', next.billingKind);

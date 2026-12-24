@@ -13,7 +13,7 @@
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { IS_DEV_ENV, isServerId, parseServer, SERVERS, serverName, type ServerId } from '../../lib/config';
+  import { IS_DEV_ENV, parseServer, SERVERS, serverName, withServer, type ServerId } from '../../lib/config';
   import { readAsDataUrl } from '../../lib/file';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
@@ -33,9 +33,6 @@
   /** 页面地址 */
   const PAGE_PATH = '/ai-model';
 
-  /** 不写 ?server= 时看哪套：这一页主要给广州用，默认广州 */
-  const DEFAULT_SERVER: ServerId = isServerId('cn') ? 'cn' : 'us';
-
   /** 复杂算账测试预设：带满减、不参与项与三人 AA，正确答案 82 元，方便对比思考开关的准确度与耗时 */
   const COMPLEX_PROBE_TEXT =
     '昨晚和两位朋友吃火锅，菜品 258 元用了满 200 减 30 的券，另点 18 元饮料不参与满减，三人 AA，帮我记一下我自己花的那份';
@@ -46,7 +43,7 @@
     global: 'OpenRouter',
   };
 
-  const server = $derived(parseServer(queryParam('server'), DEFAULT_SERVER));
+  const server = $derived(parseServer(queryParam('server')));
 
   let settings = $state<ITierSettings | null>(null);
   let isLoading = $state(true);
@@ -92,7 +89,7 @@
 
   /** 切换服务器，写回地址栏；默认的不写 */
   function setServer(next: ServerId): void {
-    navigate(next === DEFAULT_SERVER ? PAGE_PATH : `${PAGE_PATH}?server=${next}`, { replace: true });
+    navigate(withServer(PAGE_PATH, next), { replace: true });
   }
 
   /** 卡片的键：配置变了（发布、退回、在别处改过）就换一张新卡片，编辑框回到新的配置；没变的卡片和编辑框都留着 */
