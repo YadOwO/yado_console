@@ -69,14 +69,14 @@ function readErrorBody(data: unknown): { code?: string; message?: string } {
 }
 
 /**
- * 调用后端接口并返回 JSON。
+ * 调用后端接口，返回成功的响应；正文由调用方读。
  *
  * @param backend 目标后端
  * @param path 接口路径，如 /v1/admin/status
  * @param options 方法、查询参数与请求体
  * @throws ApiError 登录失效、网络不通或后端返回错误
  */
-export async function request<T>(backend: IBackend, path: string, options: IRequestOptions = {}): Promise<T> {
+async function send(backend: IBackend, path: string, options: IRequestOptions): Promise<Response> {
   const url = new URL(path, backend.baseUrl);
   for (const [key, value] of Object.entries(options.query ?? {})) {
     if (value !== undefined) {
@@ -113,11 +113,38 @@ export async function request<T>(backend: IBackend, path: string, options: IRequ
     throw new ApiError(0, 'NETWORK', '网络连接失败，请稍后重试');
   }
 
-  const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const { code, message } = readErrorBody(data);
+    const { code, message } = readErrorBody(await response.json().catch(() => null));
     throw new ApiError(response.status, code ?? `HTTP_${response.status}`, message ?? `请求失败（${response.status}）`);
   }
+  return response;
+}
+
+/**
+ * 调用后端接口并返回 JSON。
+ *
+ * @param backend 目标后端
+ * @param path 接口路径，如 /v1/admin/status
+ * @param options 方法、查询参数与请求体
+ * @throws ApiError 登录失效、网络不通或后端返回错误
+ */
+export async function request<T>(backend: IBackend, path: string, options: IRequestOptions = {}): Promise<T> {
+  const response = await send(backend, path, options);
+  const data: unknown = await response.json().catch(() => null);
   // 后端由我们自己维护，契约以其 openapi.json 为准，这里不再逐字段校验
   return data as T;
+}
+
+/**
+ * 取一个要登录才能看的文件（如反馈图片）；`<img>` 带不了登录凭证，只能先取回来再显示。
+ *
+ * @throws ApiError 登录失效、网络不通或后端返回错误
+ */
+export async function requestBlob(backend: IBackend, path: string): Promise<Blob> {
+  const response = await send(backend, path, {});
+  try {
+    return await response.blob();
+  } catch {
+    throw new ApiError(0, 'NETWORK', '网络连接失败，请稍后重试');
+  }
 }

@@ -28,6 +28,7 @@
     type ITicket,
     type TicketStatus,
   } from './api';
+  import FeedbackImage from './FeedbackImage.svelte';
   import { queryParam } from '../../lib/router.svelte';
   import { listHrefFor } from './nav';
 
@@ -374,7 +375,16 @@
           </div>
         {:else}
           <div class="message" class:from-admin={row.message.sender === 'admin'}>
-            <div class="bubble">{row.message.content}</div>
+            {#if row.message.images !== undefined && row.message.images.length > 0}
+              <div class="images">
+                {#each row.message.images as image (image.id)}
+                  <FeedbackImage {server} {image} />
+                {/each}
+              </div>
+            {/if}
+            {#if row.message.hasText !== false}
+              <div class="bubble">{row.message.content}</div>
+            {/if}
             <div class="meta muted">
               <time datetime={row.message.createdAt} title={formatFullTime(row.message.createdAt)}>
                 {formatTime(row.message.createdAt)}
@@ -525,6 +535,13 @@
   .message.from-admin {
     align-items: flex-end;
     align-self: flex-end;
+  }
+
+  .images {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
   }
 
   .bubble {

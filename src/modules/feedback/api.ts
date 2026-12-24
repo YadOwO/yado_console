@@ -6,7 +6,7 @@
  */
 import type { ServerId } from '../../lib/config';
 import { HUBS } from '../../lib/hub';
-import { request } from '../../lib/http';
+import { request, requestBlob } from '../../lib/http';
 
 /** 单条消息正文的最大长度，与后端一致（按 JavaScript 字符串长度，即 UTF-16 计） */
 export const MESSAGE_MAX_LENGTH = 1000;
@@ -71,6 +71,17 @@ export interface IConversation {
   tickets: ITicket[];
 }
 
+/** 用户随消息发来的一张图片 */
+export interface IFeedbackImage {
+  id: string;
+  /** 像素宽 */
+  width: number;
+  /** 像素高 */
+  height: number;
+  /** 过了 180 天保存期，图片已删除 */
+  isExpired: boolean;
+}
+
 /** 对话中的一条消息 */
 export interface IMessage {
   /** 发送方客户端生成的 ID */
@@ -78,7 +89,12 @@ export interface IMessage {
   /** 消息序号，越新越大 */
   seq: number;
   sender: Sender;
+  /** 正文；只发了图片时是「[图片]」 */
   content: string;
+  /** false 表示只发了图片，不用显示 content（旧版 hub 不返回该字段） */
+  hasText?: boolean;
+  /** 图片，按发送时的顺序（旧版 hub 不返回该字段） */
+  images?: IFeedbackImage[];
   createdAt: string;
   /** 所属反馈单，用于在消息之间画分隔线 */
   ticketId: string;
@@ -145,6 +161,11 @@ export function listMessages(server: ServerId, conversationId: string, before?: 
   return request<IMessagePage>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}/messages`, {
     query: { before, limit: PAGE_SIZE },
   });
+}
+
+/** 取一张反馈图片 */
+export function fetchImage(server: ServerId, imageId: string): Promise<Blob> {
+  return requestBlob(HUBS[server], `/v1/admin/feedback/images/${imageId}`);
 }
 
 /**
