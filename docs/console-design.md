@@ -109,7 +109,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 复制到剪贴板 | `lib/clipboard.ts` 的 `copyText`、`COPY_FEEDBACK_MS` | 写剪贴板（不允许时返回 false，不抛错），以及复制后按钮上显示结果的时长 |
 | 刷新角标 | `lib/admin-status.svelte.ts` 的 `refreshBadges`、`pendingCountOf` | 数据变了之后顺手刷新侧栏的数字（美国、广州都刷），以及按服务器读待处理数 |
 | 两套服务器 | `lib/config.ts` 的 `SERVERS`、`parseServer`，`lib/hub.ts` 的 `HUBS`、`lib/ai.ts` 的 `AIS` | `SERVERS` 放各套服务器的代号、显示名和 Logto 地址，`HUBS`、`AIS` 放 yado_hub、yado_ai 地址；要按服务器发请求的功能用 `HUBS[server]` 或 `AIS[server]`；`parseServer` 读地址栏 ?server=，可传缺省服务器 |
-| 服务器切换 | `lib/ServerSwitch.svelte` | 美国 / 广州切换按钮（只有一套服务器时不显示），可传 `badge` 在名字后加角标 |
+| 服务器切换 | `lib/ServerSwitch.svelte` | 广州 / 美国切换按钮（只有一套服务器时不显示），可传 `badge` 在名字后加角标 |
 | yado_ai 的错误说明 | `lib/ai.ts` 的 `describeAiError` | 不在某台 yado_ai 管理员名单里时说清楚改哪台，其他错误用后端的提示 |
 | 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
 | 取要登录的文件 | `lib/http.ts` 的 `requestBlob` | 带登录凭证取回图片等文件，再用 `blob:` 地址显示（反馈图片） |
@@ -185,7 +185,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 - 顶部四张统计卡只统计当前服务器**正式环境（Production）当前有效**的会员：有效总数（拆年付/月付，沙盒单独注记不计入收入）、
   实付人数（拆年付/月付）、当期实付收入（按币种汇总，服务端用整数精确格式化）、兑换码/赠送人数（附未记录/已过期/已退款数）。
-- 筛选条件放在地址栏（`?server=&status=&period=&billing=&env=`），默认只看当前有效；支持切换美国/广州、有效/全部/已过期/已退款、
+- 筛选条件放在地址栏（`?server=&status=&period=&billing=&env=`），默认只看当前有效；支持切换广州/美国、有效/全部/已过期/已退款、
   年付/月付、实付/兑换码赠送/未记录、正式/沙盒。
 - 每行展示用户资料与可点击复制的 userId / 最新交易号、方案与状态、当期开通→到期（按浏览器本地时区带年份显示）、累计已发月度点数，
   以及醒目的实付金额（如 `¥88`、`¥6`）或兑换码标识（如 `Self gift 1y` · `¥0`），未回填的历史记录明确标「未记录」。
