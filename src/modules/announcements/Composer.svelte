@@ -42,8 +42,8 @@
 
   const PRODUCT = 'yadoa';
   const TYPES: readonly AnnouncementType[] = ['feature', 'notice', 'greeting', 'gift'];
-  /** 通知默认多少天后结束，免得很久以后装上 App 的人还看到旧通知 */
-  const NOTICE_DAYS = 14;
+  /** 通知、祝福、礼物默认多少天后结束，免得很久没打开 App 的人回来还看到旧通知、过了节的祝福 */
+  const DEFAULT_DAYS = 14;
 
   /** 这条公告的 ID，重试时不变，不会多发一条 */
   const id = crypto.randomUUID();
@@ -65,7 +65,7 @@
   let gift = $state({ points: 0, pointsValidDays: 30, membershipDays: 0, allowsNewAccounts: false });
   let minVersion = $state('');
   let endsAt = $state('');
-  /** 选「通知」时自动填的结束时间，换成别的类型时只清掉它，不动手填的 */
+  /** 自动填的结束时间，换成「新功能」时只清掉它，不动手填的 */
   let defaultEndsAt = '';
   let isTargeted = $state(false);
   let names = $state('');
@@ -142,12 +142,12 @@
   /** 换类型时带上这类的默认值，去掉上一类自动填的 */
   function selectType(next: AnnouncementType): void {
     type = next;
-    if (next === 'notice' && endsAt === '') {
-      const date = new Date(Date.now() + NOTICE_DAYS * 86_400_000);
+    if (next !== 'feature' && endsAt === '') {
+      const date = new Date(Date.now() + DEFAULT_DAYS * 86_400_000);
       // datetime-local 要本地时间，先扣掉时差再截
       defaultEndsAt = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
       endsAt = defaultEndsAt;
-    } else if (next !== 'notice' && endsAt !== '' && endsAt === defaultEndsAt) {
+    } else if (next === 'feature' && endsAt !== '' && endsAt === defaultEndsAt) {
       endsAt = '';
     }
   }
@@ -344,7 +344,7 @@
             <input class="narrow" type="number" min="0" max="366" bind:value={gift.membershipDays} aria-label="会员天数" /> 天会员
           </div>
           {#if gift.membershipDays > 0}
-            <small class="muted">会员自带 300 点，和会员一起到期（最多 31 天）。正在订阅的人点数马上到，天数存到订阅结束后再算</small>
+            <small class="muted">会员只有功能，不带每月 300 点，要送点数单独填。正在订阅的人，天数存到订阅结束后再算</small>
           {/if}
         </div>
       </div>
