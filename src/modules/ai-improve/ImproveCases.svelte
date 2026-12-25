@@ -4,14 +4,14 @@
    *
    * 题目由服务器上的 AI 改写，人名、金额都换过，重做一遍还会错才列出来；这一页看不到用户的原话，也没有这样的接口。
    * 用法：看出现次数多的 →「复制」贴给 Claude 改提示词 → 发布 yado_ai →「重跑一遍」看对了几条 → 标「改好了」。
-   * 美国、广州各一份，默认美国，?server=cn 看广州（要用广州的管理员账号另外登录一次）。
+   * 美国、广州各一份，默认看广州（要用广州的管理员账号另外登录一次），?server=us 看美国。
    */
   import { onMount, untrack } from 'svelte';
 
   import { describeAiError } from '../../lib/ai';
   import { isAuthenticated, signIn } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { parseServer, serverName, type ServerId } from '../../lib/config';
+  import { DEFAULT_SERVER, parseServer, serverName, type ServerId } from '../../lib/config';
   import { formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { pollWhileVisible } from '../../lib/poll';
@@ -69,7 +69,7 @@
     const params = new URLSearchParams();
     const nextServer = next.server ?? server;
     const nextStatus = next.status ?? status;
-    if (nextServer !== 'us') {
+    if (nextServer !== DEFAULT_SERVER) {
       params.set('server', nextServer);
     }
     if (nextStatus !== 'open') {
