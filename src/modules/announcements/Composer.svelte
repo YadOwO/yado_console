@@ -139,10 +139,11 @@
       .join('，'),
   );
 
-  /** 换类型时带上这类的默认值，去掉上一类自动填的 */
+  /** 换类型时带上这类的默认值，去掉上一类自动填的；结束时间只在从「新功能」换出来时自动填，其他类型之间换不会把用户清空的填回去 */
   function selectType(next: AnnouncementType): void {
+    const previous = type;
     type = next;
-    if (next !== 'feature' && endsAt === '') {
+    if (previous === 'feature' && next !== 'feature' && endsAt === '') {
       const date = new Date(Date.now() + DEFAULT_DAYS * 86_400_000);
       // datetime-local 要本地时间，先扣掉时差再截
       defaultEndsAt = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
