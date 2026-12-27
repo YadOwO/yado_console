@@ -23,7 +23,7 @@ export const adminStatus = $state<{ value: IAdminStatus | null; cnPendingTicketC
 export const iconIssues = $state<Partial<Record<ServerId, number>>>({});
 
 /** 重新查各套服务器订阅图标要处理的个数；没登录的不查，失败的去掉，不抛错 */
-export async function refreshIconIssues(): Promise<void> {
+async function refreshIconIssues(): Promise<void> {
   // 本机版只有 Agent，没有订阅图标页
   if (IS_LOCAL_AGENTD) {
     return;
@@ -56,7 +56,7 @@ export async function refreshAdminStatus(): Promise<IAdminStatus> {
 }
 
 /** 重新查询广州的待处理反馈单数；没登录广州时不发请求，失败时清空，不抛错 */
-export async function refreshCnPendingCount(): Promise<void> {
+async function refreshCnPendingCount(): Promise<void> {
   // 本机版只有 Agent，没有广州
   if (IS_LOCAL_AGENTD) {
     return;
@@ -74,9 +74,14 @@ export async function refreshCnPendingCount(): Promise<void> {
   }
 }
 
+/** 刷新要另外查的角标（广州的待处理反馈、订阅图标），不含美国的状态；失败不抛错。以后新增要另外查的角标加在这里，启动时和定时刷新都会用到 */
+export function refreshExtraBadges(): void {
+  void refreshCnPendingCount();
+  void refreshIconIssues();
+}
+
 /** 数据变了之后顺手刷新侧栏角标（两套服务器都刷）；失败不用管，角标下次还会刷 */
 export function refreshBadges(): void {
   refreshAdminStatus().catch(() => undefined);
-  void refreshCnPendingCount();
-  void refreshIconIssues();
+  refreshExtraBadges();
 }

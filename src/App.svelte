@@ -6,7 +6,7 @@
    * 登录和管理员校验只看美国；意见反馈、会员、公告、订阅图标、AI 模型、AI 错题页默认看广州、可以切到美国，侧栏的待处理数是两套加起来的。
    * 本机版（由 agentd 提供）不登录，侧栏只有 Agent，也没有账号栏。
    */
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
 
   import {
     adminStatus,
@@ -14,8 +14,7 @@
     pendingCountOf,
     refreshAdminStatus,
     refreshBadges,
-    refreshCnPendingCount,
-    refreshIconIssues,
+    refreshExtraBadges,
   } from './lib/admin-status.svelte';
   import {
     continuePendingSignOut,
@@ -112,8 +111,7 @@
         return;
       }
       const status = await refreshAdminStatus();
-      void refreshCnPendingCount();
-      void refreshIconIssues();
+      refreshExtraBadges();
       displayName = await getDisplayName();
       phase = status.isAdmin ? { kind: 'ready' } : { kind: 'forbidden' };
     } catch (error) {
@@ -146,6 +144,49 @@
 
 <svelte:document onclick={handleLinkClick} />
 
+<!-- 侧栏的一个导航项：icon 只传 svg 里面的图形；count 大于 0 时显示角标，countUnit 是读屏时数字后面的话 -->
+{#snippet navItem(href: string, label: string, isCurrent: boolean, icon: Snippet, count: number = 0, countUnit: string = '')}
+  <a class="nav-item" {href} aria-current={isCurrent ? 'page' : undefined}>
+    <span class="nav-label">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        {@render icon()}
+      </svg>
+      <span>{label}</span>
+    </span>
+    {#if count > 0}
+      <span class="badge" aria-label="{count} {countUnit}">{count}</span>
+    {/if}
+  </a>
+{/snippet}
+
+<!-- 各导航项的图标：只放 svg 里面的图形 -->
+{#snippet feedbackIcon()}
+  <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L5.5 20v-4H7a2.5 2.5 0 0 1-2.5-2.5z" stroke-linejoin="round" />
+{/snippet}
+{#snippet membershipIcon()}
+  <path d="M4.5 17.5h15L18.2 8.5l-3.7 3.2L12 6.5l-2.5 5.2-3.7-3.2z" stroke-linejoin="round" />
+{/snippet}
+{#snippet announcementIcon()}
+  <path d="M4.5 10v4h3l8 4.5v-13l-8 4.5zM18.5 9.5a4 4 0 0 1 0 5" stroke-linejoin="round" stroke-linecap="round" />
+{/snippet}
+{#snippet subscriptionIcon()}
+  <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
+  <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
+  <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
+  <rect x="13" y="13" width="6.5" height="6.5" rx="1.8" />
+{/snippet}
+{#snippet aiModelIcon()}
+  <rect x="7" y="7" width="10" height="10" rx="2" />
+  <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" stroke-linecap="round" />
+{/snippet}
+{#snippet aiImproveIcon()}
+  <path d="M6 4.5h12v15H6zM9.5 9.5l5 5M14.5 9.5l-5 5" stroke-linejoin="round" stroke-linecap="round" />
+{/snippet}
+{#snippet agentIcon()}
+  <rect x="4.5" y="8" width="15" height="11" rx="3" />
+  <path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5" stroke-linecap="round" />
+{/snippet}
+
 {#if phase.kind === 'ready'}
   <div class="shell">
     <nav class="sidebar" aria-label="主导航">
@@ -155,85 +196,14 @@
       </a>
       <div class="nav">
         {#if !IS_LOCAL_AGENTD}
-          <a
-            class="nav-item"
-            href="/feedback"
-            aria-current={route.name === 'tickets' || route.name === 'conversation' ? 'page' : undefined}
-          >
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6.5L5.5 20v-4H7a2.5 2.5 0 0 1-2.5-2.5z" stroke-linejoin="round" />
-              </svg>
-              <span>意见反馈</span>
-            </span>
-            {#if pendingCount > 0}
-              <span class="badge" aria-label="{pendingCount} 条待处理">{pendingCount}</span>
-            {/if}
-          </a>
-          <a class="nav-item" href="/memberships" aria-current={route.name === 'memberships' ? 'page' : undefined}>
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M4.5 17.5h15L18.2 8.5l-3.7 3.2L12 6.5l-2.5 5.2-3.7-3.2z" stroke-linejoin="round" />
-              </svg>
-              <span>会员</span>
-            </span>
-          </a>
-          <a
-            class="nav-item"
-            href="/announcements"
-            aria-current={route.name === 'announcements' || route.name === 'announcement' ? 'page' : undefined}
-          >
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M4.5 10v4h3l8 4.5v-13l-8 4.5zM18.5 9.5a4 4 0 0 1 0 5" stroke-linejoin="round" stroke-linecap="round" />
-              </svg>
-              <span>公告</span>
-            </span>
-          </a>
-          <a class="nav-item" href="/subscription-icons" aria-current={route.name === 'subscriptionIcons' ? 'page' : undefined}>
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
-                <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
-                <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
-                <rect x="13" y="13" width="6.5" height="6.5" rx="1.8" />
-              </svg>
-              <span>订阅图标</span>
-            </span>
-            {#if iconIssueCount > 0}
-              <span class="badge" aria-label="{iconIssueCount} 个要处理">{iconIssueCount}</span>
-            {/if}
-          </a>
-          <a class="nav-item" href="/ai-model" aria-current={route.name === 'aiModel' ? 'page' : undefined}>
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <rect x="7" y="7" width="10" height="10" rx="2" />
-                <path d="M10 4v3M14 4v3M10 17v3M14 17v3M4 10h3M4 14h3M17 10h3M17 14h3" stroke-linecap="round" />
-              </svg>
-              <span>AI 模型</span>
-            </span>
-          </a>
-          <a class="nav-item" href="/ai-improve" aria-current={route.name === 'aiImprove' ? 'page' : undefined}>
-            <span class="nav-label">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <path d="M6 4.5h12v15H6zM9.5 9.5l5 5M14.5 9.5l-5 5" stroke-linejoin="round" stroke-linecap="round" />
-              </svg>
-              <span>AI 错题</span>
-            </span>
-          </a>
+          {@render navItem('/feedback', '意见反馈', route.name === 'tickets' || route.name === 'conversation', feedbackIcon, pendingCount, '条待处理')}
+          {@render navItem('/memberships', '会员', route.name === 'memberships', membershipIcon)}
+          {@render navItem('/announcements', '公告', route.name === 'announcements' || route.name === 'announcement', announcementIcon)}
+          {@render navItem('/subscription-icons', '订阅图标', route.name === 'subscriptionIcons', subscriptionIcon, iconIssueCount, '个要处理')}
+          {@render navItem('/ai-model', 'AI 模型', route.name === 'aiModel', aiModelIcon)}
+          {@render navItem('/ai-improve', 'AI 错题', route.name === 'aiImprove', aiImproveIcon)}
         {/if}
-        <a class="nav-item" href="/agents" aria-current={isAgentPage ? 'page' : undefined}>
-          <span class="nav-label">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-              <rect x="4.5" y="8" width="15" height="11" rx="3" />
-              <path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5" stroke-linecap="round" />
-            </svg>
-            <span>Agent</span>
-          </span>
-          {#if agentInboxCount > 0}
-            <span class="badge" aria-label="{agentInboxCount} 条待办">{agentInboxCount}</span>
-          {/if}
-        </a>
+        {@render navItem('/agents', 'Agent', isAgentPage, agentIcon, agentInboxCount, '条待办')}
         {#if LOGTO_ADMIN_LINKS.length > 0}
           <div class="ext-links" aria-label="Logto 管理后台">
             <span class="ext-label">Logto</span>
