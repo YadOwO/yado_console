@@ -111,8 +111,10 @@
   let lastTest = $state<{ normalized: string; result: ITestResult } | null>(null);
   /** 「退回上一版」先展开确认，看清退回成什么 */
   let isConfirmingRevert = $state(false);
-  /** 点数输入框，空着为 null；改好了或在别处改过时跟着换成新的 */
-  let draftPoints = $derived<number | null>(tier.points?.perTurn ?? null);
+  /** 线上现在每次扣的点数；单独取出来，刷新后数字没变时不会冲掉输入框里没保存的 */
+  const livePoints = $derived(tier.points?.perTurn ?? null);
+  /** 点数输入框，空着为 null；线上的点数变了（改好了或在别处改过）才跟着换成新的 */
+  let draftPoints = $derived<number | null>(livePoints);
   /** 现在的时刻：测试结果回来时和到期时各更新一次，让「发布」按时变灰 */
   let now = $state(Date.now());
 
