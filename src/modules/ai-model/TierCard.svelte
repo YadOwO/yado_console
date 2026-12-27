@@ -4,6 +4,9 @@
    *
    * 发布只在最近一次测试通过、编辑框和测试时的一样、还没过 passedUntil（10 分钟）时能点；以 yado_ai 为准，前端只是提前拦住。
    * 发布、退回成功后页面换成接口返回的数据，这张卡片随之重建，编辑框回到新的配置。
+   *
+   * 每次扣几点和 JSON 分开改：不用测试，确认一次马上生效；改点数不会重建卡片，编辑框里没发布的 JSON 留着。
+   * 只有 points.editRange 不为 null 的档位（现在只有截图记账）能改，别的只写数字。
    */
   import { untrack } from 'svelte';
 
@@ -16,6 +19,7 @@
     revertTier,
     testTier,
     tierLabel,
+    updateTierPoints,
     type IProbe,
     type IProbeResult,
     type ITestResult,
@@ -31,9 +35,9 @@
     probe: IProbe;
     /** 测试内容哪里没填好；为 null 时可以测试 */
     probeProblem: string | null;
-    /** 这一档刚发布或退回后的一句提示 */
+    /** 这一档刚发布、退回或改点数后的一句提示 */
     notice: string | null;
-    /** 发布或退回成功：换上返回的数据，并在这一档显示提示 */
+    /** 发布、退回或改点数成功：换上返回的数据，并在这一档显示提示 */
     onUpdated: (server: ServerId, settings: ITierSettings, notice: string) => void;
     /** 登录失效，要重新登录；带上是哪套服务器，切走后旧请求的 401 不该影响当前服务器 */
     onUnauthorized: (server: ServerId) => void;
@@ -42,7 +46,7 @@
   const { server, tier, probe, probeProblem, notice, onUpdated, onUnauthorized }: IProps = $props();
 
   /** 正在做的操作；做完前按钮都不能再点 */
-  type Busy = 'test' | 'publish' | 'revert';
+  type Busy = 'test' | 'publish' | 'revert' | 'points';
 
   /** 测试项的显示名 */
   const CAPABILITY_LABEL: Record<IProbeResult['capability'], string> = { text: '文字', vision: '图片' };
@@ -107,6 +111,8 @@
   let lastTest = $state<{ normalized: string; result: ITestResult } | null>(null);
   /** 「退回上一版」先展开确认，看清退回成什么 */
   let isConfirmingRevert = $state(false);
+  /** 点数输入框，空着为 null；改好了或在别处改过时跟着换成新的 */
+  let draftPoints = $derived<number | null>(tier.points?.perTurn ?? null);
   /** 现在的时刻：测试结果回来时和到期时各更新一次，让「发布」按时变灰 */
   let now = $state(Date.now());
 
@@ -222,6 +228,18 @@
     });
   }
 
+  /** 确认后改每次扣的点数；填得对不对由输入框的 min、max、step 拦，yado_ai 也会再查一遍 */
+  function savePoints(event: SubmitEvent): void {
+    event.preventDefault();
+    const next = draftPoints;
+    if (next === null || !window.confirm(`把${serverName(server)}的「${label}」改成每次扣 ${next} 点？马上对所有用户生效。`)) {
+      return;
+    }
+    void run('points', async () => {
+      onUpdated(server, await updateTierPoints(server, tier.tier, next), `「${label}」改成每次扣 ${next} 点了`);
+    });
+  }
+
   /** 确认后退回上一版 */
   function revert(): void {
     isConfirmingRevert = false;
@@ -247,6 +265,31 @@
   {/if}
 
   {#if notice !== null}<p class="ok-banner">{notice}</p>{/if}
+
+  {#if tier.points?.editRange}
+    {@const { perTurn, editRange, updatedAt, updatedBy } = tier.points}
+    <form class="inline-row" onsubmit={savePoints}>
+      <label class="inline">
+        每次扣
+        <input
+          class="narrow"
+          type="number"
+          required
+          min={editRange.min}
+          max={editRange.max}
+          readonly={busy !== null}
+          bind:value={draftPoints}
+        />
+        点
+      </label>
+      <button class="btn" disabled={busy !== null || draftPoints === perTurn}>{busy === 'points' ? '正在改…' : '改点数'}</button>
+      <span class="muted small">
+        {updatedAt === null ? '代码默认，还没改过' : `${formatTime(updatedAt)} 改的，操作人 ${updatedBy}`}
+      </span>
+    </form>
+  {:else if tier.points}
+    <p class="muted small">每次扣 {tier.points.perTurn} 点（写在代码里，这里改不了）</p>
+  {/if}
 
   <textarea
     class="mono editor"

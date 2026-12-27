@@ -154,8 +154,8 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 ## 第四个功能：AI 模型
 
-各 App 的 AI 分几档（`standard` 普通、`precise` 精准，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能在这一页改。
-数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版；
+各 App 的 AI 分几档（`standard` 普通、`precise` 精准、`deepseek` 会员专属、`screenshot` 截图记账专用，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能在这一页改。
+数据在 yado_ai，管理端调 yado_ai `/v1/admin/ai/tiers`（`modules/ai-model/api.ts`）：GET 看全部，`/{档}/test` 测试，PUT `/{档}` 发布，`/{档}/revert` 退回上一版，PUT `/{档}/points` 改每次扣的点数；
 暂停开关调 `/v1/admin/ai/pause`。
 
 - 最上面是「暂停 AI」（`PauseSwitch.svelte`，yado_ai `GET`、`PUT /v1/admin/ai/pause`）：美国、广州各一行，不跟页头的切换走，
@@ -174,6 +174,8 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
   - 「发布到线上」：最近一次测试通过、编辑框和测试时一样（去掉空白比较）、还没过 `passedUntil`（10 分钟）才能点，点之前确认一次；
     yado_ai 也会再查一遍，没测试、过期或改过返回 409 `MODEL_CONFIG_NOT_TESTED`；
   - 「退回上一版」：有 `previous` 才能点，先展开看退回成哪份 JSON（是代码默认的会写明），确定后直接退回，不用测试。
+- 每张卡片上写着这一档每次扣几点。截图记账档能改（`points.editRange` 不为 null 的档位），填 1～20 的整数，确认一次马上生效，不用测试；
+  点数和 JSON 分开存，「退回上一版」不动点数，改点数也不动编辑框里没发布的 JSON。其他档位只写数字。美国、广州各改各的。
 - 发布、退回后页面换成接口返回的数据，这一档的编辑框回到新的配置，卡片上显示一句提示；别的档没变的编辑框不动。
   「刷新」也一样，只有配置变了的那档编辑框会被换掉。
 

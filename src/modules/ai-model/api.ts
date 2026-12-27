@@ -3,7 +3,7 @@
  *
  * 各 App 的 AI 分几档（standard 普通、precise 精准、deepseek 会员专属、screenshot 截图记账专用，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
  * 发布前要先拿这份 JSON 测试一次（文字记账、看图记账各调一次模型），通过后 10 分钟内可以发布这一份，JSON 改过要重新测；
- * 发布过的可以退回上一版，不用测试。
+ * 发布过的可以退回上一版，不用测试。截图记账档每张扣几点也能改，和 JSON 分开存，不用测试。
  *
  * 出事时可以暂停一台服务器的 AI：几秒内所有要调模型的请求都不调模型、不扣点，用户看到「AI 正在升级中，请稍后再试」。
  */
@@ -16,6 +16,18 @@ export type TierSource = 'console' | 'default';
 
 /** 一档的配置：一个 JSON 对象，能写哪些字段见 fieldsHelp */
 export type TierConfig = Record<string, unknown>;
+
+/** 一档每轮扣多少点，和模型配置分开存、分开改 */
+export interface ITierPoints {
+  /** 现在一轮扣的点数 */
+  perTurn: number;
+  /** 能在这里改时为能填的范围（含两端）；不能改的档位为 null */
+  editRange: { min: number; max: number } | null;
+  /** 最近一次在管理端改点数的时刻；从没改过（代码默认）为 null */
+  updatedAt: string | null;
+  /** 最近一次改点数的人（Logto 用户 ID）；从没改过为 null */
+  updatedBy: string | null;
+}
 
 /** 一档 AI 的设置 */
 export interface ITier {
@@ -32,6 +44,8 @@ export interface ITier {
   previous: { config: TierConfig; source: TierSource } | null;
   /** 代码里这一档的默认配置 */
   defaultConfig: TierConfig;
+  /** 每轮扣多少点；旧版后端没有 */
+  points?: ITierPoints;
 }
 
 /** 测试图片能用的格式 */
@@ -174,6 +188,17 @@ export function publishTier(server: ServerId, tier: string, config: object): Pro
  */
 export function revertTier(server: ServerId, tier: string): Promise<ITierSettings> {
   return request<ITierSettings>(AIS[server], `${tierPath(tier)}/revert`, { method: 'POST' });
+}
+
+/**
+ * 改一档每轮扣的点数，马上生效，返回改后的全部设置。
+ *
+ * @param server 哪套服务器
+ * @param tier 档位代号，要是 points.editRange 不为 null 的
+ * @param points 改后的点数，在 editRange 范围内的整数
+ */
+export function updateTierPoints(server: ServerId, tier: string, points: number): Promise<ITierSettings> {
+  return request<ITierSettings>(AIS[server], `${tierPath(tier)}/points`, { method: 'PUT', body: { points } });
 }
 
 /** 一台服务器 AI 暂停开关的状态 */
