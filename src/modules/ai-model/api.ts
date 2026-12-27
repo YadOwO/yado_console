@@ -1,7 +1,7 @@
 /**
  * AI 模型的管理接口：yado_ai `/v1/admin/ai/tiers` 和 `/v1/admin/ai/pause`，结构以 yado_ai 的 openapi.json 为准。
  *
- * 各 App 的 AI 分几档（standard 普通、precise 精准、deepseek 会员专属，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
+ * 各 App 的 AI 分几档（standard 普通、precise 精准、deepseek 会员专属、screenshot 截图记账专用，以后可能更多），每档用哪个模型、怎么调写成一段 JSON，美国、广州都能改。
  * 发布前要先拿这份 JSON 测试一次（文字记账、看图记账各调一次模型），通过后 10 分钟内可以发布这一份，JSON 改过要重新测；
  * 发布过的可以退回上一版，不用测试。
  *
@@ -19,7 +19,7 @@ export type TierConfig = Record<string, unknown>;
 
 /** 一档 AI 的设置 */
 export interface ITier {
-  /** 档位代号：standard 普通、precise 精准、deepseek 会员专属；以后可能更多，原样显示 */
+  /** 档位代号：standard 普通、precise 精准、deepseek 会员专属、screenshot 截图记账专用；以后可能更多，原样显示 */
   tier: string;
   /** 现在在用的配置 */
   config: TierConfig;
@@ -116,6 +116,8 @@ export function tierLabel(tier: string): string {
       return '精准';
     case 'deepseek':
       return 'DeepSeek（会员专属）';
+    case 'screenshot':
+      return '截图记账（专用，用户选不到）';
     default:
       return tier;
   }
