@@ -40,7 +40,7 @@
 
   /** 各地区用的模型服务 */
   const PROVIDER_LABEL: Record<ITierSettings['region'], string> = {
-    mainland: '阿里云百炼的通义千问；DeepSeek 档走 DeepSeek 官网',
+    mainland: '通义千问走阿里云百炼，DeepSeek 走官网',
     global: 'OpenRouter',
   };
 
@@ -226,7 +226,7 @@
       <p class="page-sub">
         {IS_DEV_ENV
           ? 'dev 环境（mini）的 AI 每一档用什么模型、怎么调，不影响线上'
-          : '各 App 的 AI 每一档用什么模型、怎么调'}；改完先测试，通过后 10 分钟内可点发布，发布后立即生效
+          : '各 App 的 AI 每一档用什么模型、怎么调'}；先测试再发布，发布后马上生效
       </p>
       {#if settings !== null}
         <p class="page-sub">{serverName(server)}：{PROVIDER_LABEL[settings.region]}</p>
@@ -260,7 +260,7 @@
     {@const defaultText = settings.probeDefaults.text}
     <section class="card form" aria-labelledby="probe-title">
       <h2 id="probe-title">测试用的内容</h2>
-      <p class="muted">每一档测试时都用这些：文字测试让模型按这句话记一笔，图片测试把这句话和图片一起发过去。改了在这页上一直有效。</p>
+      <p class="muted">每一档测试都用这些，改了在这页上一直有效</p>
       <div class="form-row">
         <span>文字测试</span>
         <div class="probe-text-field">
@@ -334,7 +334,7 @@
           <div class="models">
             <input type="search" aria-label="筛选模型" placeholder="筛选" autocomplete="off" spellcheck="false" bind:value={modelFilter} />
             {#if modelMatches.length === 0}
-              <p class="muted">没有包含「{modelFilter.trim()}」的模型</p>
+              <p class="muted">没有这样的模型</p>
             {:else}
               <ul class="list model-list">
                 {#each modelMatches as id (id)}

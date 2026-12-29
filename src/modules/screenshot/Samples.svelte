@@ -1,6 +1,8 @@
 <script lang="ts">
   /**
-   * 测试截图：真实的付款截图和标准答案，按微信、支付宝分开；几台服务器共用一批，由 Mac 同步。
+   * 测试截图：真实的付款截图和标准答案，按类型分开；几台服务器共用一批，由 Mac 同步。
+   *
+   * 类型就是截图上记的一个名字，可以自己加；加了没传截图的，刷新页面就没了。
    *
    * 传上来先由 Mac 认一遍，答案按它认的填好，看着对就点确认；确认过的才参加测试。
    */
@@ -10,17 +12,15 @@
   import type { ServerId } from '../../lib/config';
   import { pollWhileVisible } from '../../lib/poll';
   import RemoteImage from '../../lib/RemoteImage.svelte';
-  import { deleteSample, fetchSampleImage, fetchSamples, updateSample, uploadSample, type IOverview, type ISample, type ITruth, type SampleApp } from './api';
+  import { deleteSample, fetchSampleImage, fetchSamples, updateSample, uploadSample, type IOverview, type ISample, type ITruth } from './api';
 
   const { server, options }: { server: ServerId; options: IOverview['options'] } = $props();
 
   /** 有截图等 Mac 认时多久看一次 */
   const POLL_MS = 3000;
 
-  const APPS: readonly [SampleApp, string][] = [
-    ['wechat', '微信'],
-    ['alipay', '支付宝'],
-  ];
+  /** 一直有的类型 */
+  const DEFAULT_APPS = ['微信', '支付宝'];
 
   /** 每种状态写什么、用哪种颜色（app.css 的 .status-*） */
   const STATUS: Record<ISample['status'], [string, string]> = {
@@ -32,16 +32,21 @@
   };
 
   let samples = $state<ISample[] | null>(null);
-  let app = $state<SampleApp>('wechat');
+  /** 正在看的类型 */
+  let app = $state('微信');
+  /** 刚加的类型 */
+  let addedApps = $state<string[]>([]);
   let errorText = $state<string | null>(null);
   let isBusy = $state(false);
   /** 点开的那张，和表单里的答案 */
   let openId = $state<string | null>(null);
   let name = $state('');
+  let newApp = $state('');
   let truth = $state<ITruth>(answerOf(null));
   let fileInput = $state<HTMLInputElement>();
 
   const shown = $derived(samples?.filter((item) => item.app === app) ?? []);
+  const apps = $derived([...new Set([...DEFAULT_APPS, ...(samples ?? []).map((item) => item.app), ...addedApps])]);
 
   /** 表单先填什么：确认过的用确认的，没确认的照 Mac 认的 */
   function answerOf(sample: ISample | null): ITruth {
@@ -84,7 +89,17 @@
   function toggle(sample: ISample): void {
     openId = openId === sample.id ? null : sample.id;
     name = sample.truth === null ? (sample.reading?.merchant ?? '') : sample.name;
+    newApp = sample.app;
     truth = answerOf(sample);
+  }
+
+  function addApp(): void {
+    const added = window.prompt('新类型叫什么？最多 12 个字')?.trim().slice(0, 12);
+    if (added) {
+      addedApps.push(added);
+      app = added;
+      openId = null;
+    }
   }
 
   async function upload(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
@@ -103,7 +118,7 @@
     event.preventDefault();
     const { amount, merchant, ...rest } = truth;
     void run(() =>
-      updateSample(server, sample.id, { app, name, truth: { ...rest, amount: amount?.trim() || null, merchant: merchant?.trim() || null } }),
+      updateSample(server, sample.id, { app: newApp, name, truth: { ...rest, amount: amount?.trim() || null, merchant: merchant?.trim() || null } }),
     );
   }
 
@@ -125,12 +140,13 @@
 </script>
 
 <div class="section-header">
-  <div class="segmented" role="group" aria-label="哪个 App">
-    {#each APPS as [id, label] (id)}
+  <div class="segmented" role="group" aria-label="类型">
+    {#each apps as id (id)}
       <button type="button" aria-pressed={app === id} onclick={() => ((app = id), (openId = null))}>
-        {label} {samples?.filter((item) => item.app === id).length}
+        {id} {samples?.filter((item) => item.app === id).length}
       </button>
     {/each}
+    <button type="button" onclick={addApp}>＋ 类型</button>
   </div>
   <button class="btn btn-primary" type="button" disabled={isBusy} onclick={() => fileInput?.click()}>{isBusy ? '请稍等…' : '传截图'}</button>
   <input bind:this={fileInput} type="file" accept="image/png,image/jpeg" multiple hidden onchange={(event) => void upload(event)} />
@@ -157,6 +173,10 @@
             <div class="shot"><RemoteImage id={sample.id} load={(id) => fetchSampleImage(server, id)} alt={sample.name} /></div>
             <div class="form">
               <label class="form-row"><span>名字</span><input required maxlength="60" bind:value={name} /></label>
+              <label class="form-row">
+                <span>类型</span>
+                <select bind:value={newApp}>{#each apps as id (id)}<option>{id}</option>{/each}</select>
+              </label>
               <label class="form-row">
                 <span>该怎么办</span>
                 <select bind:value={truth.shouldRecord}>
@@ -198,6 +218,11 @@
 {/if}
 
 <style>
+  /* 类型多了换行 */
+  .segmented {
+    flex-wrap: wrap;
+  }
+
   .sample {
     display: flex;
     flex-wrap: wrap;

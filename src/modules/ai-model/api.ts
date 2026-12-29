@@ -44,6 +44,8 @@ export interface ITier {
   previous: { config: TierConfig; source: TierSource } | null;
   /** 代码里这一档的默认配置 */
   defaultConfig: TierConfig;
+  /** 能直接点选的模型和选了之后填的配置；没得选时为空，旧版后端没有 */
+  choices?: { label: string; config: TierConfig }[];
   /** 每轮扣多少点；旧版后端没有 */
   points?: ITierPoints;
 }
@@ -79,7 +81,7 @@ export interface IProbe {
 
 /** 一台服务器上各档 AI 的设置 */
 export interface ITierSettings {
-  /** mainland 中国大陆（阿里云百炼，只能用通义千问；deepseek 档走 DeepSeek 官网），global 海外（OpenRouter） */
+  /** mainland 中国大陆（通义千问走阿里云百炼，DeepSeek 走官网），global 海外（OpenRouter） */
   region: 'mainland' | 'global';
   tiers: ITier[];
   /** 这台能写哪些字段、哪些是定死的，一行一句 */
