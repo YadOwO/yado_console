@@ -108,9 +108,11 @@
   async function upload(event: Event & { currentTarget: HTMLInputElement }): Promise<void> {
     const input = event.currentTarget;
     const files = [...(input.files ?? [])];
+    // 开始传时就定下传到哪，传的途中切换类型也不会归错
+    const target = { server, app };
     await run(async () => {
       for (const file of files) {
-        await uploadSample(server, app, file);
+        await uploadSample(target.server, target.app, file);
       }
     });
     // 清掉选择，下次选同一张也能触发
@@ -158,7 +160,7 @@
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
 {#if samples === null}
-  <p class="empty">加载中…</p>
+  {#if errorText === null}<p class="empty">加载中…</p>{/if}
 {:else if shown.length === 0}
   <p class="empty">还没有截图</p>
 {:else}

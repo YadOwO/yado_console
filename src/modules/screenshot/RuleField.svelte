@@ -38,10 +38,14 @@
     onChange(field.type === 'words' ? keywords : groups.map((group, at) => (at === index ? { ...group, keywords } : group)));
   }
 
-  /** 改了一个数 */
-  function setNumber(index: number, next: number): void {
+  /** 改了一个数；清空或填的不是数时不改，输入框变回原来的数 */
+  function setNumber(index: number, input: HTMLInputElement): void {
+    const next = input.valueAsNumber;
     if (Number.isFinite(next)) {
       onChange(field.type === 'number' ? next : numbers.map((item, at) => (at === index ? next : item)));
+    } else {
+      // 值没变，Svelte 不会重写输入框，要自己写回去
+      input.value = String(numbers[index] ?? '');
     }
   }
 </script>
@@ -71,7 +75,7 @@
             step="any"
             aria-label={field.label}
             value={number}
-            onchange={(event) => setNumber(index, event.currentTarget.valueAsNumber)}
+            onchange={(event) => setNumber(index, event.currentTarget)}
           />
         {/each}
       </div>

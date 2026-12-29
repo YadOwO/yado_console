@@ -38,6 +38,8 @@
   let test = $state<ITest | null>(null);
   let tested = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** 已经切换服务器或离开页面：之后才回来的结果都丢掉，不再轮询，也不更新页面 */
+  let isDestroyed = false;
 
   const text = $derived(JSON.stringify(draft));
   const isChanged = $derived(text !== JSON.stringify(config.content));
@@ -69,12 +71,21 @@
     }
   }
 
-  /** 隔一会看一次，直到跑完 */
+  /** 隔一会看一次，直到跑完；有一次没查到就停下，要重新测 */
   function poll(id: string): void {
+    if (isDestroyed) {
+      return;
+    }
     timer = setTimeout(
       () =>
         void run(async () => {
-          test = await fetchTest(server, id);
+          try {
+            test = await fetchTest(server, id);
+          } catch (error) {
+            // 不清掉会一直算「测试中」，按钮都点不了
+            test = null;
+            throw error;
+          }
           if (isTesting) {
             poll(id);
           }
@@ -86,6 +97,8 @@
   function startTesting(): void {
     void run(async () => {
       tested = text;
+      // 先清掉上次的结果，免得这次没测成时把它当成这一份的
+      test = null;
       test = await startTest(server, kind, draft);
       poll(test.id);
     });
@@ -93,18 +106,31 @@
 
   function publish(): void {
     if (window.confirm(`把这份${label}发布到${serverName(server)}？`)) {
-      void run(async () => onUpdated(await publishConfig(server, kind, draft)));
+      void run(async () => {
+        const next = await publishConfig(server, kind, draft);
+        if (!isDestroyed) {
+          onUpdated(next);
+        }
+      });
     }
   }
 
   function revert(): void {
     const target = config.previous?.isDefault === true ? defaultLabel : '上一版';
     if (window.confirm(`把${serverName(server)}的${label}退回${target}？不用测试，马上生效。`)) {
-      void run(async () => onUpdated(await revertConfig(server, kind)));
+      void run(async () => {
+        const next = await revertConfig(server, kind);
+        if (!isDestroyed) {
+          onUpdated(next);
+        }
+      });
     }
   }
 
-  onDestroy(() => clearTimeout(timer));
+  onDestroy(() => {
+    isDestroyed = true;
+    clearTimeout(timer);
+  });
 </script>
 
 <div class="config-bar">
