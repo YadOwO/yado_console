@@ -59,6 +59,10 @@ export interface IPublishRequest extends IContent {
   minVersion: string | null;
   endsAt: string | null;
   recipients: string[] | null;
+  /** 试发：只发给自己的账号看效果，固定一天后结束 */
+  isTrial: boolean;
+  /** 正式发布时是这台服务器上试发过的那条；内容和它不一样时后端会拒绝 */
+  trialId: string | null;
 }
 
 /** 列表里的一条，带统计 */
@@ -73,6 +77,8 @@ export interface IAnnouncement extends IContent {
   createdAt: string;
   /** 是不是 agent 代发的；旧版 hub 没有这个字段 */
   isByAgent?: boolean;
+  /** 是不是试发；旧版 hub 没有这个字段 */
+  isTrial?: boolean;
   endsAt: string | null;
   stoppedAt: string | null;
   stats: {
@@ -99,6 +105,8 @@ export interface IDraftContent {
   gift: IGift | null;
   minVersion: string | null;
   endsAt: string | null;
+  /** 这份内容在每台服务器上试发过的那条；改了内容就清掉 */
+  trialIds: Partial<Record<ServerId, string>>;
 }
 
 /** 一份草稿；ID 就是发布后的公告 ID */
@@ -155,6 +163,12 @@ const PATH = '/v1/admin/announcements';
 
 /** 一次核对多少个，和 yado_hub 的上限一致 */
 const RESOLVE_BATCH = 100;
+
+/** 默认试发给谁：自己手机上登录的账号，每台服务器都有这个用户名 */
+export const DEFAULT_TRIAL_USER = 'yado';
+
+/** 一次试发最多发给几个账号，和 yado_hub 的上限一致 */
+export const MAX_TRIAL_RECIPIENTS = 5;
 
 /** 一条公告最多点名发给多少人，和 yado_hub 的上限一致 */
 export const MAX_RECIPIENTS = 1000;

@@ -6,27 +6,37 @@
    * 哪台没成功就只重试哪台；有一台已经发出去后内容锁住，免得两台不一样。
    * 断网或服务器出错（5xx）时不知道发没发出去，内容也锁住，只能原样重试：同一 ID 重发返回原来那条，改了不会生效。
    * 点名发送只能选一台：两台的账号互不相通。
+   *
+   * 发给用户之前必须先试发给自己（默认 yado）在手机上看过，后端也会查；试发后改了内容就要重新试发。
+   * 试发完自动存草稿，关掉页面去看手机，回来接着发。
    */
+  import { untrack } from 'svelte';
+
   import { isAuthenticated } from '../../lib/auth';
   import { HAS_SERVER_SWITCH, SERVERS, serverName, type ServerId } from '../../lib/config';
   import { ApiError, errorMessage } from '../../lib/http';
+  import { pollWhileVisible } from '../../lib/poll';
   import { fetchMemberships } from '../memberships/api';
   import {
     APP_PAGES,
+    DEFAULT_TRIAL_USER,
     deleteDraft,
+    fetchReceipts,
     giftText,
     LANGUAGES,
     MAX_RECIPIENTS,
+    MAX_TRIAL_RECIPIENTS,
     primaryLabel,
     publishAnnouncement,
     resolveUsers,
     saveDraft,
+    stopAnnouncement,
     TYPE_LABELS,
     type Action,
     type AnnouncementType,
     type IAnnouncement,
-    type IContent,
     type IDraft,
+    type IDraftContent,
     type IPublishRequest,
     type IResolvedUsers,
     type Language,
@@ -62,6 +72,9 @@
   const initial = draft;
   // svelte-ignore state_referenced_locally
   const initialTargets = initial === null ? [server] : SERVERS.map((item) => item.id).filter((item) => initial.targets.includes(item));
+
+  /** 隔多久看一次试发的弹出来没有 */
+  const SEEN_POLL_MS = 5000;
 
   /** 这条公告的 ID，重试时不变，不会多发一条；草稿用草稿的 ID，同一份草稿也不会发出两条 */
   const id = initial?.id ?? crypto.randomUUID();
@@ -111,8 +124,8 @@
     return Number.isInteger(value) && value >= min && value <= max;
   }
 
-  /** 还差什么；都齐了为 null */
-  const problem = $derived.by(() => {
+  /** 内容还差什么，试发前就要补齐；都齐了为 null */
+  const contentProblem = $derived.by(() => {
     if (texts['zh-Hans'].title.trim() === '') return '还没写简体标题';
     for (const { id: language, name } of LANGUAGES) {
       const { title, body } = texts[language];
@@ -126,19 +139,67 @@
     if (sendsGift && !isWhole(gift.pointsValidDays, 1, 366)) return '点数有效天数要填 1 到 366 的整数';
     if (sendsGift && !isWhole(gift.membershipDays, 0, 366)) return '会员天数要填 0 到 366 的整数';
     if (sendsGift && gift.points <= 0 && gift.membershipDays <= 0) return '点数和会员天数至少送一样';
-    if (endsAt !== '' && new Date(endsAt) <= new Date()) return '结束时间已经过了';
     if (grouped.problem !== null) return grouped.problem;
     if (targets.length === 0) return '还没选发到哪台服务器';
     if (savedMedia !== null) {
       const missing = targets.find((target) => savedMedia?.[target] === undefined);
       if (missing !== undefined) return `草稿里的视频没传到${serverName(missing)}，重新选一次文件`;
     }
+    return null;
+  });
+
+  /** 发给谁、什么时候结束还差什么，试发后再补也行；都齐了为 null */
+  const audienceProblem = $derived.by(() => {
+    if (endsAt !== '' && new Date(endsAt) <= new Date()) return '结束时间已经过了';
     if (isTargeted && targets.length > 1) return '指定用户时只能选一台服务器，两台的账号不通用';
     if (isTargeted && (resolved === null || resolved.found.length === 0)) return '还没核对名单';
     if (isTargeted && resolved !== null && resolved.found.length > MAX_RECIPIENTS) {
       return `名单有 ${resolved.found.length} 人，一条最多发给 ${MAX_RECIPIENTS} 人，请分几条发`;
     }
     return null;
+  });
+
+  /** 用户看到的内容；和试发时的一样才能正式发。发给谁、结束时间、最低版本不影响弹窗的样子，不算 */
+  const contentKey = $derived(
+    JSON.stringify([type, filledTexts(), files.length > 0 ? '新选的文件' : savedMedia, currentAction(), sendsGift ? gift : null]),
+  );
+
+  /** 每台服务器上试发的那条 */
+  let trialIds = $state<IDraftContent['trialIds']>(initial?.trialIds ?? {});
+  /** 试发时的内容；草稿里记着试发过的，内容就是存下来的这份 */
+  // svelte-ignore state_referenced_locally
+  let triedKey = $state(Object.keys(trialIds).length > 0 ? contentKey : null);
+  /** 试发给谁，空格或逗号分隔 */
+  let trialNames = $state(DEFAULT_TRIAL_USER);
+  /** 哪几台上的试发已经在手机上弹出来过 */
+  let seenOn = $state<ServerId[]>([]);
+
+  /** 现在的内容在要发的每一台上都试发过了 */
+  const isTried = $derived(targets.length > 0 && triedKey === contentKey && targets.every((target) => trialIds[target] !== undefined));
+
+  /** 还差什么；都齐了为 null */
+  const problem = $derived(contentProblem ?? (isTried ? audienceProblem : null));
+
+  /** 看试发的那条在手机上弹出来没有；没查到时保持原样，下次再看 */
+  async function refreshSeen(): Promise<void> {
+    for (const target of targets) {
+      const trialId = trialIds[target];
+      if (trialId === undefined || seenOn.includes(target)) {
+        continue;
+      }
+      const receipts = await fetchReceipts(target, trialId, 'seen').catch(() => null);
+      if (receipts !== null && receipts.announcement.stats.shown > 0 && trialIds[target] === trialId) {
+        seenOn = [...seenOn, target];
+      }
+    }
+  }
+
+  $effect(() => {
+    if (!isTried) {
+      return;
+    }
+    void untrack(refreshSeen);
+    return pollWhileVisible(() => void refreshSeen(), SEEN_POLL_MS);
   });
 
   /** 发布前那句「发到哪、给谁看」 */
@@ -283,38 +344,115 @@
     return actionKind === 'page' ? { kind: 'page', page } : { kind: 'web', url: url.trim() };
   }
 
-  /** 存草稿：没写完也能存；新选的视频先传到勾上的几台 */
+  /** 把新选的视频和图片传到勾上的几台，之后都用传好的这份；没选文件时不动 */
+  async function uploadFiles(): Promise<void> {
+    if (files.length === 0) {
+      return;
+    }
+    if (grouped.problem !== null) {
+      throw new Error(grouped.problem);
+    }
+    if (targets.length === 0) {
+      throw new Error('有视频时要先选发到哪台服务器');
+    }
+    await requireSignedIn(targets);
+    const media: NonNullable<IDraftContent['media']> = {};
+    for (const target of targets) {
+      media[target] = (await uploadClips(target, PRODUCT, grouped.clips)) ?? undefined;
+    }
+    savedMedia = media;
+    files = [];
+  }
+
+  /** 把现在填的存成草稿 */
+  async function storeDraft(): Promise<void> {
+    const text = (language: Language) => ({ title: texts[language].title.trim(), body: texts[language].body.trim() || null });
+    await saveDraft(id, {
+      product: PRODUCT,
+      type,
+      targets,
+      // 只写了正文的也存下来，和发布不一样
+      texts: { 'zh-Hans': text('zh-Hans'), 'zh-Hant': text('zh-Hant'), en: text('en') },
+      media: savedMedia,
+      action: currentAction(),
+      // 数字框清空后是 null，当 0 存
+      gift: sendsGift ? { ...gift, points: gift.points || 0, pointsValidDays: gift.pointsValidDays || 0, membershipDays: gift.membershipDays || 0 } : null,
+      minVersion: minVersion.trim() || null,
+      endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
+      trialIds: triedKey === contentKey ? trialIds : {},
+    });
+  }
+
+  /** 存草稿：没写完也能存 */
   function saveAsDraft(): Promise<void> {
     return run(async () => {
-      let media: IDraft['media'] = savedMedia;
-      if (files.length > 0) {
-        if (grouped.problem !== null) {
-          throw new Error(grouped.problem);
+      await uploadFiles();
+      await storeDraft();
+      onDone();
+    });
+  }
+
+  /** 发布请求里除了发给谁以外的部分 */
+  function requestFor(target: ServerId): Omit<IPublishRequest, 'id' | 'recipients' | 'isTrial' | 'trialId'> {
+    const content = filledTexts();
+    return {
+      product: PRODUCT,
+      type,
+      texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
+      media: savedMedia?.[target] ?? null,
+      action: currentAction(),
+      gift: sendsGift ? { ...gift } : null,
+      minVersion: minVersion.trim() || null,
+      endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
+    };
+  }
+
+  /**
+   * 试发给自己：要发的每一台各发一条，发完存草稿。
+   *
+   * 内容没变、上次只发成了一部分时，只补没发成的；内容变了，或 isAgain 要再看一遍时全部重发，并停掉上一次的，免得手机上弹出旧的。
+   */
+  function sendTrial(isAgain: boolean): Promise<void> {
+    return run(async () => {
+      await requireSignedIn(targets);
+      const entries = [...new Set(trialNames.split(/[\s,，;；]+/).filter((name) => name !== ''))];
+      if (entries.length === 0 || entries.length > MAX_TRIAL_RECIPIENTS) {
+        throw new Error(`试发给谁要填 1 到 ${MAX_TRIAL_RECIPIENTS} 个账号`);
+      }
+      // 先在每台都找到人再发，免得发了一半才发现另一台没有这个账号
+      const recipients = new Map<ServerId, string[]>();
+      for (const target of targets) {
+        const { found, missing } = await resolveUsers(target, entries);
+        if (missing.length > 0) {
+          throw new Error(`${serverName(target)}没有${missing.join('、')}这个账号，换一个再试发`);
         }
-        if (targets.length === 0) {
-          throw new Error('有视频时要先选发到哪台服务器');
-        }
-        await requireSignedIn(targets);
-        media = {};
-        for (const target of targets) {
-          media[target] = (await uploadClips(target, PRODUCT, grouped.clips)) ?? undefined;
+        recipients.set(target, found.map((user) => user.userId));
+      }
+      const isResend = isAgain || triedKey !== contentKey;
+      await uploadFiles();
+      const replaced = isResend ? trialIds : {};
+      if (isResend) {
+        trialIds = {};
+        seenOn = [];
+      }
+      triedKey = contentKey;
+      for (const target of targets.filter((item) => trialIds[item] === undefined)) {
+        const sent = await publishAnnouncement(target, {
+          ...requestFor(target),
+          id: crypto.randomUUID(),
+          recipients: recipients.get(target) ?? [],
+          isTrial: true,
+          trialId: null,
+        });
+        trialIds = { ...trialIds, [target]: sent.id };
+      }
+      await storeDraft();
+      for (const { id: target } of SERVERS) {
+        const old = replaced[target];
+        if (old !== undefined) {
+          await stopAnnouncement(target, old);
         }
       }
-      const text = (language: Language) => ({ title: texts[language].title.trim(), body: texts[language].body.trim() || null });
-      await saveDraft(id, {
-        product: PRODUCT,
-        type,
-        targets,
-        // 只写了正文的也存下来，和发布不一样
-        texts: { 'zh-Hans': text('zh-Hans'), 'zh-Hant': text('zh-Hant'), en: text('en') },
-        media,
-        action: currentAction(),
-        // 数字框清空后是 null，当 0 存
-        gift: sendsGift ? { ...gift, points: gift.points || 0, pointsValidDays: gift.pointsValidDays || 0, membershipDays: gift.membershipDays || 0 } : null,
-        minVersion: minVersion.trim() || null,
-        endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
-      });
-      onDone();
     });
   }
 
@@ -334,22 +472,15 @@
       const pending = targets.filter((item) => !published.includes(item));
       // 发之前先看要发的几台都登录了没有：发出去一台内容就锁住，不能等发到一半才发现另一台没登录
       await requireSignedIn(pending);
-      const content = filledTexts();
       const failures: string[] = [];
       for (const target of pending) {
         try {
-          const media: IContent['media'] = savedMedia?.[target] ?? (await uploadClips(target, PRODUCT, grouped.clips));
           const body: IPublishRequest = {
+            ...requestFor(target),
             id,
-            product: PRODUCT,
-            type,
-            texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
-            media,
-            action: currentAction(),
-            gift: sendsGift ? { ...gift } : null,
-            minVersion: minVersion.trim() || null,
-            endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
             recipients: isTargeted ? (resolved?.found.map((user) => user.userId) ?? []) : null,
+            isTrial: false,
+            trialId: trialIds[target] ?? null,
           };
           let result: IAnnouncement;
           try {
@@ -371,10 +502,7 @@
       if (failures.length > 0) {
         throw new Error([...published.map((item) => `${serverName(item)}已发`), ...failures].join('；'));
       }
-      if (initial === null) {
-        onDone();
-        return;
-      }
+      // 试发时一定存过草稿
       try {
         await deleteDraft(id);
         onDone();
@@ -509,6 +637,18 @@
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 {#if isConfirming}
   <p class="ok-banner">{summary}。发布后不能修改，只能停用。</p>
+{:else if isTried && !isLocked}
+  <div class="card form">
+    <p>
+      已经试发，手机上：
+      {#each targets as target (target)}
+        <span class="status status-{seenOn.includes(target) ? 'resolved' : 'pending'}">{HAS_SERVER_SWITCH ? serverName(target) : ''}{seenOn.includes(target) ? '弹出来了' : '还没弹出来'}</span>
+      {/each}
+    </p>
+    <small class="muted">
+      把 App 划掉重开就会弹。{targets.length > 1 ? '手机上的账号在哪台，就只弹哪台的。' : ''}已经存成草稿，可以先关掉这一页。改了内容要重新试发；发给谁、结束时间、最低版本可以接着改
+    </small>
+  </div>
 {/if}
 <div class="btn-row">
   {#if !isConfirming && problem !== null}<span class="muted">{problem}</span>{/if}
@@ -520,17 +660,31 @@
     </button>
     {#if !isConfirming}
       <button class="btn" type="button" disabled={isBusy} title="指定用户的名单不会存" onclick={() => void saveAsDraft()}>存草稿</button>
+      <label>试发给 <input class="trial-names" bind:value={trialNames} disabled={isBusy} title="用户名、邮箱或用户 ID" /></label>
+      {#if isTried}
+        <button class="btn" type="button" disabled={isBusy || contentProblem !== null} onclick={() => void sendTrial(true)}>再试发</button>
+      {/if}
     {/if}
   {/if}
-  <button class="btn btn-primary" type="button" disabled={isBusy || problem !== null} onclick={() => (isConfirming ? void publish() : (isConfirming = true))}>
-    {isBusy ? '请稍等…' : isLocked ? '重试没成功的' : isConfirming ? '确认发布' : '发布'}
-  </button>
+  {#if !isTried && !isLocked}
+    <button class="btn btn-primary" type="button" disabled={isBusy || contentProblem !== null} onclick={() => void sendTrial(false)}>
+      {isBusy ? '请稍等…' : '先试发'}
+    </button>
+  {:else}
+    <button class="btn btn-primary" type="button" disabled={isBusy || problem !== null} onclick={() => (isConfirming ? void publish() : (isConfirming = true))}>
+      {isBusy ? '请稍等…' : isLocked ? '重试没成功的' : isConfirming ? '确认发布' : '看过了，发给用户'}
+    </button>
+  {/if}
 </div>
 
 <style>
   fieldset {
     min-width: 0;
     border: 0;
+  }
+
+  .trial-names {
+    width: 120px;
   }
 
   /* 文件名可能很长，手机上要能断开 */
