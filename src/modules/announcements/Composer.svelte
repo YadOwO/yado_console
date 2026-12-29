@@ -127,6 +127,11 @@
     return Number.isInteger(value) && value >= min && value <= max;
   }
 
+  /** 把填的名单拆成一个个账号，去掉重复的：一行一个，也认空格、逗号、顿号、分号 */
+  function splitNames(text: string): string[] {
+    return [...new Set(text.split(/[\s,，、;；]+/).filter((name) => name !== ''))];
+  }
+
   /** 内容还差什么，试发前就要补齐；都齐了为 null */
   const contentProblem = $derived.by(() => {
     if (texts['zh-Hans'].title.trim() === '') return '还没写简体标题';
@@ -173,10 +178,10 @@
   /** 试发时的内容；草稿里记着试发过的，内容就是存下来的这份 */
   // svelte-ignore state_referenced_locally
   let triedKey = $state(Object.keys(trialIds).length > 0 ? contentKey : null);
-  /** 试发给谁，一行一个，也认空格、逗号、顿号 */
+  /** 试发给谁 */
   let trialNames = $state(DEFAULT_TRIAL_USER);
-  /** 拆成一个个账号，去掉重复的 */
-  const trialEntries = $derived([...new Set(trialNames.split(/[\s,，、;；]+/).filter((name) => name !== ''))]);
+  /** 试发给的一个个账号 */
+  const trialEntries = $derived(splitNames(trialNames));
   /** 每台上的试发，几个人里有几个人弹出来了；还没查到的没有 */
   let seen = $state<Partial<Record<ServerId, { shown: number; total: number }>>>({});
 
@@ -230,6 +235,7 @@
     [
       `发到${targets.map(serverName).join('和')}`,
       isTargeted ? `只给名单里的 ${resolved?.found.length ?? 0} 个用户` : type === 'feature' ? `给从更早版本更新到 ${minVersion.trim()} 以上的人` : '给所有人',
+      isTargeted && type === 'feature' ? `其中从更早版本更新到 ${minVersion.trim()} 以上的人才会弹` : '',
       texts.en.title.trim() === '' ? '英文用户看不到' : '',
       sendsGift ? `每人送 ${giftText(gift)}` : '',
     ]
@@ -290,7 +296,7 @@
   function checkNames(): Promise<void> {
     return run(async () => {
       const target = targets[0];
-      const entries = [...new Set(names.split(/[\s,，;；]+/).filter((name) => name !== ''))];
+      const entries = splitNames(names);
       if (target !== undefined && entries.length > 0) {
         resolved = await resolveUsers(target, entries);
       }
