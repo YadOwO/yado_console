@@ -10,8 +10,8 @@
     type: AnnouncementType;
     title: string;
     body: string;
-    /** 选好的视频；没有时不显示 */
-    video: File | undefined;
+    /** 视频：本地选的文件，或已经传上去的地址；没有时不显示 */
+    video: File | string | undefined;
     /** 主按钮的文字；没有时只有「知道了」 */
     primary: string | null;
     /** 礼物的一句话 */
@@ -24,13 +24,13 @@
   let videoUrl = $state<string | null>(null);
 
   $effect(() => {
-    const url = video === undefined ? null : URL.createObjectURL(video);
+    if (!(video instanceof File)) {
+      videoUrl = video ?? null;
+      return;
+    }
+    const url = URL.createObjectURL(video);
     videoUrl = url;
-    return () => {
-      if (url !== null) {
-        URL.revokeObjectURL(url);
-      }
-    };
+    return () => URL.revokeObjectURL(url);
   });
 </script>
 

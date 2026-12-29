@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * 一条公告谁看了、点了什么、领没领；点名发送的还能看谁没看到。没登录的人只有总数，不在名单里。
+   * 一条公告的弹窗长什么样，谁看了、点了什么、领没领；点名发送的还能看谁没看到。没登录的人只有总数，不在名单里。
    */
   import { untrack } from 'svelte';
 
@@ -10,7 +10,8 @@
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { queryParam } from '../../lib/router.svelte';
-  import { fetchReceipts, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
+  import { fetchReceipts, giftText, primaryLabel, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
+  import PreviewPane from './PreviewPane.svelte';
 
   const { id }: { id: string } = $props();
 
@@ -60,14 +61,13 @@
     }
   }
 
-  /** 主按钮叫什么，和 App 里的一样 */
-  const primaryLabel = $derived(announcement?.gift ? '领取' : announcement?.action?.kind === 'web' ? '查看详情' : '去看看');
+  const primary = $derived(primaryLabel((announcement?.gift ?? null) !== null, announcement?.action?.kind ?? null));
 
   /** 这个人做了什么 */
   function describe(item: IReceipt): string {
     if (item.shownAt === null) return '还没看到';
     if (item.claimedAt !== null) return `领到了 · ${formatFullTime(item.claimedAt)}`;
-    if (item.action === 'primary') return `点了「${primaryLabel}」${announcement?.gift ? '，没领成' : ''}`;
+    if (item.action === 'primary') return `点了「${primary ?? '按钮'}」${announcement?.gift ? '，没领成' : ''}`;
     return item.action === 'dismiss' ? '点「知道了」或划掉' : '看到了，没点';
   }
 
@@ -97,35 +97,49 @@
     {/if}
   </header>
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
-  {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>{serverName(server)}的公告要用{serverName(server)}的管理员账号登录</p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
-  {:else if items.length === 0}
-    {#if errorText === null}
-      <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>
+  <div class="with-preview">
+    {#if needsSignIn}
+      <div class="empty sign-in">
+        <p>{serverName(server)}的公告要用{serverName(server)}的管理员账号登录</p>
+        <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
+      </div>
+    {:else if items.length === 0}
+      {#if errorText === null}
+        <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>
+      {:else}
+        <div class="more"><button class="btn" type="button" disabled={isLoading} onclick={() => void load(false)}>重试</button></div>
+      {/if}
     {:else}
-      <div class="more"><button class="btn" type="button" disabled={isLoading} onclick={() => void load(false)}>重试</button></div>
+      <ul class="list">
+        {#each items as item (item.userId)}
+          {@const user = users[item.userId]}
+          <li class="form">
+            <div class="inline">
+              <strong>{user?.name ?? user?.username ?? user?.primaryEmail ?? item.userId}</strong>
+              <span>{describe(item)}</span>
+            </div>
+            <p class="muted">
+              {user?.primaryEmail ?? item.userId}
+              {#if item.shownAt !== null}· {formatFullTime(item.shownAt)}看到 · {item.appVersion}{/if}
+            </p>
+          </li>
+        {/each}
+      </ul>
     {/if}
-  {:else}
-    <ul class="list">
-      {#each items as item (item.userId)}
-        {@const user = users[item.userId]}
-        <li class="form">
-          <div class="inline">
-            <strong>{user?.name ?? user?.username ?? user?.primaryEmail ?? item.userId}</strong>
-            <span>{describe(item)}</span>
-          </div>
-          <p class="muted">
-            {user?.primaryEmail ?? item.userId}
-            {#if item.shownAt !== null}· {formatFullTime(item.shownAt)}看到 · {item.appVersion}{/if}
-          </p>
-        </li>
-      {/each}
-    </ul>
-    {#if nextBefore !== null}
-      <div class="more"><button class="btn" type="button" disabled={isLoading} onclick={() => void load(true)}>加载更多</button></div>
+    {#if announcement !== null}
+      {@const { type, texts, media, gift } = announcement}
+      <div class="card">
+        <PreviewPane
+          {type}
+          {texts}
+          videoOf={(language, appearance) => media?.[language]?.[appearance]?.videoUrl}
+          {primary}
+          gift={gift === null ? '' : giftText(gift)}
+        />
+      </div>
     {/if}
+  </div>
+  {#if !needsSignIn && nextBefore !== null}
+    <div class="more"><button class="btn" type="button" disabled={isLoading} onclick={() => void load(true)}>加载更多</button></div>
   {/if}
 </section>

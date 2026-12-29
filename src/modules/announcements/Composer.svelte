@@ -16,18 +16,18 @@
     giftText,
     LANGUAGES,
     MAX_RECIPIENTS,
+    primaryLabel,
     publishAnnouncement,
     resolveUsers,
     TYPE_LABELS,
     type Action,
     type AnnouncementType,
-    type Appearance,
     type IContent,
     type IResolvedUsers,
     type Language,
   } from './api';
   import { groupClips, uploadClips } from './clips';
-  import Preview from './Preview.svelte';
+  import PreviewPane from './PreviewPane.svelte';
 
   interface IProps {
     /** 打开时选中的服务器 */
@@ -70,8 +70,6 @@
   let isTargeted = $state(false);
   let names = $state('');
   let resolved = $state<IResolvedUsers | null>(null);
-  let previewLanguage = $state<Language>('zh-Hans');
-  let previewAppearance = $state<Appearance>('light');
   let isConfirming = $state(false);
   let isBusy = $state(false);
   let errorText = $state<string | null>(null);
@@ -84,16 +82,7 @@
 
   const grouped = $derived(groupClips(files));
   const sendsGift = $derived(type === 'gift' || (hasGift && type !== 'feature'));
-  const primary = $derived(sendsGift ? '领取' : { none: null, page: '去看看', web: '查看详情' }[actionKind]);
-  const previewClip = $derived.by(() => {
-    const find = (language: Language, appearance: Appearance) =>
-      grouped.clips.find((clip) => clip.language === language && clip.appearance === appearance)?.video;
-    const inLanguage = (language: Language) => find(language, previewAppearance) ?? find(language, 'light');
-    return inLanguage(previewLanguage) ?? (previewLanguage === 'zh-Hant' ? inLanguage('zh-Hans') : undefined);
-  });
-  const previewText = $derived(
-    previewLanguage === 'zh-Hant' && texts['zh-Hant'].title.trim() === '' ? texts['zh-Hans'] : texts[previewLanguage],
-  );
+  const primary = $derived(primaryLabel(sendsGift, actionKind === 'none' ? null : actionKind));
 
   /** 是不是范围内的整数；数字框清空后的值是 null，也算不是 */
   function isWhole(value: number, min: number, max: number): boolean {
@@ -286,7 +275,7 @@
   }
 </script>
 
-<div class="card composer">
+<div class="card with-preview">
   <fieldset class="form" disabled={isBusy || isConfirming || isLocked}>
     <div class="form-row">
       <span>类型</span>
@@ -395,19 +384,13 @@
     {/if}
   </fieldset>
 
-  <div class="form">
-    <div class="inline">
-      <select bind:value={previewLanguage} aria-label="预览语言">
-        {#each LANGUAGES as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
-      </select>
-      <select bind:value={previewAppearance} aria-label="预览外观"><option value="light">浅色</option><option value="dark">深色</option></select>
-    </div>
-    {#if previewLanguage === 'en' && texts.en.title.trim() === ''}
-      <p class="muted">没填英文，英文用户看不到这条</p>
-    {:else}
-      <Preview {type} title={previewText.title} body={previewText.body} video={previewClip} {primary} gift={sendsGift ? giftText(gift) : ''} appearance={previewAppearance} />
-    {/if}
-  </div>
+  <PreviewPane
+    {type}
+    {texts}
+    videoOf={(language, appearance) => grouped.clips.find((clip) => clip.language === language && clip.appearance === appearance)?.video}
+    {primary}
+    gift={sendsGift ? giftText(gift) : ''}
+  />
 </div>
 
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
@@ -429,11 +412,6 @@
 </div>
 
 <style>
-  .composer {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
   fieldset {
     min-width: 0;
     border: 0;
@@ -442,11 +420,5 @@
   /* 文件名可能很长，手机上要能断开 */
   .file-names {
     overflow-wrap: anywhere;
-  }
-
-  @media (max-width: 960px) {
-    .composer {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>
