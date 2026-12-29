@@ -8,14 +8,13 @@
   import { onMount, untrack } from 'svelte';
 
   import { pendingCountOf, refreshBadges } from '../../lib/admin-status.svelte';
-  import { isAuthenticated, signIn } from '../../lib/auth';
+  import { isAuthenticated } from '../../lib/auth';
   import {
     isProductCode,
     PRODUCTS,
     DEFAULT_SERVER,
     parseServer,
     productName,
-    serverName,
     type ProductCode,
     type ServerId,
   } from '../../lib/config';
@@ -23,6 +22,7 @@
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { current, navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import { listTickets, statusLabel, type ITicketListItem, type TicketStatus } from './api';
   import { conversationHref, feedbackNav } from './nav';
 
@@ -216,10 +216,7 @@
   {/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>{serverName(server)}服务器上的反馈要用{serverName(server)}的管理员账号再登录一次</p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else if isLoading}
     <p class="empty">加载中…</p>
   {:else if tickets.length === 0 && errorText === null}

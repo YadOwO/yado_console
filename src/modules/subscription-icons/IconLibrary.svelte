@@ -21,12 +21,13 @@
 
   import { iconIssues } from '../../lib/admin-status.svelte';
   import { describeAiError } from '../../lib/ai';
-  import { isAuthenticated, signIn } from '../../lib/auth';
-  import { DEFAULT_SERVER, parseServer, serverName, type ServerId } from '../../lib/config';
+  import { isAuthenticated } from '../../lib/auth';
+  import { DEFAULT_SERVER, parseServer, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
     applyCandidate,
     CATEGORY_FILTERS,
@@ -616,16 +617,7 @@
   {/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>
-        {#if server === 'us'}
-          图标库在 AI 服务上，要重新登录一次才能看
-        {:else}
-          {serverName(server)}的图标库要用{serverName(server)}的管理员账号再登录一次
-        {/if}
-      </p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else if isLoading}
     <p class="empty">加载中…</p>
   {:else if items.length + misses.length === 0 && errorText === null}

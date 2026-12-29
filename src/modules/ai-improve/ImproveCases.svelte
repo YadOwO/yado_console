@@ -9,14 +9,15 @@
   import { onMount, untrack } from 'svelte';
 
   import { describeAiError } from '../../lib/ai';
-  import { isAuthenticated, signIn } from '../../lib/auth';
+  import { isAuthenticated } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
-  import { DEFAULT_SERVER, parseServer, serverName, type ServerId } from '../../lib/config';
+  import { DEFAULT_SERVER, parseServer, type ServerId } from '../../lib/config';
   import { formatTime } from '../../lib/format';
   import { isUnauthorized } from '../../lib/http';
   import { pollWhileVisible } from '../../lib/poll';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
     describeOutcome,
     fetchImproveCases,
@@ -200,10 +201,7 @@
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>{serverName(server)}的错题要用{serverName(server)}的管理员账号再登录一次</p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else if isLoading}
     <p class="empty">加载中…</p>
   {:else if summary !== null}

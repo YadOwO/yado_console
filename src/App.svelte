@@ -3,7 +3,7 @@
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
-   * 登录和管理员校验只看美国；意见反馈、会员、公告、订阅图标、AI 模型、AI 错题页默认看广州、可以切到美国，侧栏的待处理数是两套加起来的。
+   * 登录和管理员校验只看美国；意见反馈、会员、公告、订阅图标、AI 模型、AI 错题、截图识别页默认看广州、可以切到美国，侧栏的待处理数是两套加起来的。
    * 本机版（由 agentd 提供）不登录，侧栏只有 Agent，也没有账号栏。
    */
   import { onMount, untrack, type Snippet } from 'svelte';
@@ -42,6 +42,7 @@
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
   import Memberships from './modules/memberships/Memberships.svelte';
+  import ScreenshotRules from './modules/screenshot/ScreenshotRules.svelte';
   import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
 
   /** 启动阶段：确认登录与管理员身份后才进入 ready */
@@ -182,6 +183,9 @@
 {#snippet aiImproveIcon()}
   <path d="M6 4.5h12v15H6zM9.5 9.5l5 5M14.5 9.5l-5 5" stroke-linejoin="round" stroke-linecap="round" />
 {/snippet}
+{#snippet screenshotIcon()}
+  <path d="M8 4.5H6.5a2 2 0 0 0-2 2V8M16 4.5h1.5a2 2 0 0 1 2 2V8M8 19.5H6.5a2 2 0 0 1-2-2V16M16 19.5h1.5a2 2 0 0 0 2-2V16M8.5 10.5h7M8.5 13.5h4.5" stroke-linecap="round" />
+{/snippet}
 {#snippet agentIcon()}
   <rect x="4.5" y="8" width="15" height="11" rx="3" />
   <path d="M12 4v4M9 13h.01M15 13h.01M9.5 16h5" stroke-linecap="round" />
@@ -202,6 +206,7 @@
           {@render navItem('/subscription-icons', '订阅图标', route.name === 'subscriptionIcons', subscriptionIcon, iconIssueCount, '个要处理')}
           {@render navItem('/ai-model', 'AI 模型', route.name === 'aiModel', aiModelIcon)}
           {@render navItem('/ai-improve', 'AI 错题', route.name === 'aiImprove', aiImproveIcon)}
+          {@render navItem('/screenshot-rules', '截图识别', route.name === 'screenshotRules', screenshotIcon)}
         {/if}
         {@render navItem('/agents', 'Agent', isAgentPage, agentIcon, agentInboxCount, '条待办')}
         {#if LOGTO_ADMIN_LINKS.length > 0}
@@ -249,6 +254,8 @@
         <TierSettings />
       {:else if route.name === 'aiImprove'}
         <ImproveCases />
+      {:else if route.name === 'screenshotRules'}
+        <ScreenshotRules />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}

@@ -4,12 +4,12 @@
    */
   import { untrack } from 'svelte';
 
-  import { signIn } from '../../lib/auth';
-  import { parseServer, serverName, withServer } from '../../lib/config';
+  import { parseServer, withServer } from '../../lib/config';
   import { formatFullTime } from '../../lib/format';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { queryParam } from '../../lib/router.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import { fetchReceipts, giftText, primaryLabel, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
   import PreviewPane from './PreviewPane.svelte';
 
@@ -99,10 +99,7 @@
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
   <div class="with-preview">
     {#if needsSignIn}
-      <div class="empty sign-in">
-        <p>{serverName(server)}的公告要用{serverName(server)}的管理员账号登录</p>
-        <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-      </div>
+      <SignInPrompt {server} />
     {:else if items.length === 0}
       {#if errorText === null}
         <p class="empty">{isLoading ? '加载中…' : filter === 'seen' ? '还没有登录的用户看到' : '名单里的人都看到了'}</p>

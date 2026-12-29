@@ -9,7 +9,7 @@
   import { onDestroy, untrack } from 'svelte';
 
   import { describeAiError } from '../../lib/ai';
-  import { isAuthenticated, signIn } from '../../lib/auth';
+  import { isAuthenticated } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { DEFAULT_SERVER, parseServer, productName, serverName, type ServerId } from '../../lib/config';
   import { formatFullTime, formatTime, formatYearDate, localTimeZoneLabel } from '../../lib/format';
@@ -17,6 +17,7 @@
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
     fetchMemberships,
     formatMoney,
@@ -323,10 +324,7 @@
   {/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>{serverName(server)}服务器上的会员数据要用{serverName(server)}的管理员账号登录（或重新登录以获取 yado_ai 权限）</p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else}
     {#if summary !== null}
       <div class="stats-grid" aria-label="当前服务器正式有效会员统计">

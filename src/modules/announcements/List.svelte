@@ -5,12 +5,13 @@
    */
   import { untrack } from 'svelte';
 
-  import { isAuthenticated, signIn } from '../../lib/auth';
-  import { parseServer, serverName, withServer, type ServerId } from '../../lib/config';
+  import { isAuthenticated } from '../../lib/auth';
+  import { parseServer, withServer, type ServerId } from '../../lib/config';
   import { formatTime } from '../../lib/format';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
     deleteDraft,
     fetchAnnouncements,
@@ -185,10 +186,7 @@
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>{serverName(server)}的公告要用{serverName(server)}的管理员账号登录</p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else if items.length === 0}
     {#if errorText === null}<p class="empty">{isLoading ? '加载中…' : '还没有发过公告'}</p>{/if}
   {:else}
