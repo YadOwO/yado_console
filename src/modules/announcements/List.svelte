@@ -125,6 +125,7 @@
             <span class="tag">{TYPE_LABELS[item.type]}</span>
             <strong>{item.texts['zh-Hans'].title}</strong>
             {#if item.gift !== null}<span class="pill">{giftText(item.gift)}</span>{/if}
+            {#if item.isByAgent}<span class="muted">Agent 发的</span>{/if}
           </div>
           <p class="muted">
             {item.audience === 'all' ? '所有人' : `指定 ${item.recipientCount} 人`}

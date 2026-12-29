@@ -71,6 +71,8 @@ export interface IAnnouncement extends IContent {
   audience: 'all' | 'users';
   recipientCount: number;
   createdAt: string;
+  /** 是不是 agent 代发的；旧版 hub 没有这个字段 */
+  isByAgent?: boolean;
   endsAt: string | null;
   stoppedAt: string | null;
   stats: {
