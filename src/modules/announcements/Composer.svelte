@@ -61,6 +61,8 @@
   const TYPES: readonly AnnouncementType[] = ['feature', 'notice', 'greeting', 'gift'];
   /** 通知、祝福、礼物默认多少天后结束，免得很久没打开 App 的人回来还看到旧通知、过了节的祝福 */
   const DEFAULT_DAYS = 14;
+  /** 版本先填这个：1.8 才开始有公告弹窗，更早的版本本来就收不到 */
+  const DEFAULT_MIN_VERSION = '1.8';
 
   /** datetime-local 输入框要的本地时间：先扣掉时差再截 */
   function toLocalInput(date: Date): string {
@@ -98,7 +100,8 @@
   let url = $state(initial?.action?.kind === 'web' ? initial.action.url : '');
   let hasGift = $state((initial?.gift ?? null) !== null);
   let gift = $state(initial?.gift ?? { points: 0, pointsValidDays: 30, membershipDays: 0, allowsNewAccounts: false });
-  let minVersion = $state(initial?.minVersion ?? '');
+  /** 新功能是哪一版开始有的；其他类型所有版本都弹，不用填 */
+  let minVersion = $state(initial?.minVersion ?? DEFAULT_MIN_VERSION);
   let endsAt = $state(initial?.endsAt ? toLocalInput(new Date(initial.endsAt)) : '');
   /** 自动填的结束时间，换成「新功能」时只清掉它，不动手填的 */
   let defaultEndsAt = '';
@@ -132,8 +135,7 @@
       if (title.trim() === '' && body.trim() !== '') return `${name}写了正文，还缺标题`;
       if (type === 'notice' && title.trim() !== '' && body.trim() === '') return `通知要写清楚，${name}还缺正文`;
     }
-    if (type === 'feature' && minVersion.trim() === '') return '新功能要填最低版本';
-    if (minVersion.trim() !== '' && !/^\d+(\.\d+){0,2}$/.test(minVersion.trim())) return '版本号要像 1.8 或 1.8.1';
+    if (type === 'feature' && !/^\d+(\.\d+){0,2}$/.test(minVersion.trim())) return '功能从哪版开始有，要填像 1.8 或 1.8.1';
     if (!sendsGift && actionKind === 'web' && !url.trim().startsWith('https://')) return '网页地址要以 https:// 开头';
     if (sendsGift && !isWhole(gift.points, 0, 2000)) return '点数要填 0 到 2000 的整数';
     if (sendsGift && !isWhole(gift.pointsValidDays, 1, 366)) return '点数有效天数要填 1 到 366 的整数';
@@ -159,7 +161,7 @@
     return null;
   });
 
-  /** 用户看到的内容；和试发时的一样才能正式发。发给谁、结束时间、最低版本不影响弹窗的样子，不算 */
+  /** 用户看到的内容；和试发时的一样才能正式发。发给谁、结束时间、版本不影响弹窗的样子，不算 */
   const contentKey = $derived(
     JSON.stringify([type, filledTexts(), files.length > 0 ? '新选的文件' : savedMedia, currentAction(), sendsGift ? gift : null]),
   );
@@ -169,27 +171,37 @@
   /** 试发时的内容；草稿里记着试发过的，内容就是存下来的这份 */
   // svelte-ignore state_referenced_locally
   let triedKey = $state(Object.keys(trialIds).length > 0 ? contentKey : null);
-  /** 试发给谁，空格或逗号分隔 */
+  /** 试发给谁，一行一个，也认空格、逗号、顿号 */
   let trialNames = $state(DEFAULT_TRIAL_USER);
-  /** 哪几台上的试发已经在手机上弹出来过 */
-  let seenOn = $state<ServerId[]>([]);
+  /** 拆成一个个账号，去掉重复的 */
+  const trialEntries = $derived([...new Set(trialNames.split(/[\s,，、;；]+/).filter((name) => name !== ''))]);
+  /** 每台上的试发，几个人里有几个人弹出来了；还没查到的没有 */
+  let seen = $state<Partial<Record<ServerId, { shown: number; total: number }>>>({});
 
   /** 现在的内容在要发的每一台上都试发过了 */
   const isTried = $derived(targets.length > 0 && triedKey === contentKey && targets.every((target) => trialIds[target] !== undefined));
 
+  /** 试发给谁填得对不对；对的为 null */
+  const trialProblem = $derived.by(() => {
+    if (trialEntries.length === 0) return '还没填试发给谁';
+    return trialEntries.length > MAX_TRIAL_RECIPIENTS ? `试发最多 ${MAX_TRIAL_RECIPIENTS} 个人，现在是 ${trialEntries.length} 个` : null;
+  });
+
   /** 还差什么；都齐了为 null */
-  const problem = $derived(contentProblem ?? (isTried ? audienceProblem : null));
+  const problem = $derived(contentProblem ?? (isTried ? audienceProblem : trialProblem));
 
   /** 看试发的那条在手机上弹出来没有；没查到时保持原样，下次再看 */
   async function refreshSeen(): Promise<void> {
     for (const target of targets) {
       const trialId = trialIds[target];
-      if (trialId === undefined || seenOn.includes(target)) {
+      const known = seen[target];
+      if (trialId === undefined || (known !== undefined && known.shown >= known.total)) {
         continue;
       }
       const receipts = await fetchReceipts(target, trialId, 'seen').catch(() => null);
-      if (receipts !== null && receipts.announcement.stats.shown > 0 && trialIds[target] === trialId) {
-        seenOn = [...seenOn, target];
+      if (receipts !== null && trialIds[target] === trialId) {
+        const { stats, recipientCount } = receipts.announcement;
+        seen = { ...seen, [target]: { shown: stats.shown, total: recipientCount } };
       }
     }
   }
@@ -202,12 +214,20 @@
     return pollWhileVisible(() => void refreshSeen(), SEEN_POLL_MS);
   });
 
+  /** 试发弹出来没有；发给几个人时写几个人看到了 */
+  function seenText(target: ServerId): string {
+    const { shown, total } = seen[target] ?? { shown: 0, total: 1 };
+    if (total > 1) {
+      return `${total} 人里 ${shown} 人弹出来了`;
+    }
+    return shown > 0 ? '弹出来了' : '还没弹出来';
+  }
+
   /** 发布前那句「发到哪、给谁看」 */
   const summary = $derived(
     [
       `发到${targets.map(serverName).join('和')}`,
-      isTargeted ? `只给名单里的 ${resolved?.found.length ?? 0} 个用户` : type === 'feature' ? '给更新上来的老用户' : '给所有人',
-      minVersion.trim() === '' ? '' : `${minVersion.trim()} 以上才弹`,
+      isTargeted ? `只给名单里的 ${resolved?.found.length ?? 0} 个用户` : type === 'feature' ? `给从更早版本更新到 ${minVersion.trim()} 以上的人` : '给所有人',
       texts.en.title.trim() === '' ? '英文用户看不到' : '',
       sendsGift ? `每人送 ${giftText(gift)}` : '',
     ]
@@ -377,7 +397,7 @@
       action: currentAction(),
       // 数字框清空后是 null，当 0 存
       gift: sendsGift ? { ...gift, points: gift.points || 0, pointsValidDays: gift.pointsValidDays || 0, membershipDays: gift.membershipDays || 0 } : null,
-      minVersion: minVersion.trim() || null,
+      minVersion: type === 'feature' ? minVersion.trim() || null : null,
       endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
       trialIds: triedKey === contentKey ? trialIds : {},
     });
@@ -402,7 +422,7 @@
       media: savedMedia?.[target] ?? null,
       action: currentAction(),
       gift: sendsGift ? { ...gift } : null,
-      minVersion: minVersion.trim() || null,
+      minVersion: type === 'feature' ? minVersion.trim() || null : null,
       endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
     };
   }
@@ -415,14 +435,10 @@
   function sendTrial(isAgain: boolean): Promise<void> {
     return run(async () => {
       await requireSignedIn(targets);
-      const entries = [...new Set(trialNames.split(/[\s,，;；]+/).filter((name) => name !== ''))];
-      if (entries.length === 0 || entries.length > MAX_TRIAL_RECIPIENTS) {
-        throw new Error(`试发给谁要填 1 到 ${MAX_TRIAL_RECIPIENTS} 个账号`);
-      }
       // 先在每台都找到人再发，免得发了一半才发现另一台没有这个账号
       const recipients = new Map<ServerId, string[]>();
       for (const target of targets) {
-        const { found, missing } = await resolveUsers(target, entries);
+        const { found, missing } = await resolveUsers(target, trialEntries);
         if (missing.length > 0) {
           throw new Error(`${serverName(target)}没有${missing.join('、')}这个账号，换一个再试发`);
         }
@@ -433,7 +449,7 @@
       const replaced = isResend ? trialIds : {};
       if (isResend) {
         trialIds = {};
-        seenOn = [];
+        seen = {};
       }
       triedKey = contentKey;
       for (const target of targets.filter((item) => trialIds[item] === undefined)) {
@@ -599,10 +615,15 @@
         </div>
       </div>
     {/if}
-    <label class="form-row">
-      <span>最低版本</span>
-      <input class="narrow" bind:value={minVersion} placeholder={type === 'feature' ? '如 1.8' : '不限'} />
-    </label>
+    {#if type === 'feature'}
+      <label class="form-row">
+        <span>从哪版开始有</span>
+        <span class="inline">
+          <input class="narrow" bind:value={minVersion} placeholder="如 1.8" />
+          <small class="muted">只弹给从更早版本更新上来的人，这版之后才装的不弹</small>
+        </span>
+      </label>
+    {/if}
     <label class="form-row"><span>结束时间</span><input type="datetime-local" bind:value={endsAt} /></label>
     <label class="form-row"><span>指定用户</span><span><input type="checkbox" bind:checked={isTargeted} /> 只发给名单里的人（要登录才收得到）</span></label>
     {#if isTargeted}
@@ -634,6 +655,17 @@
   />
 </div>
 
+{#if !isConfirming && !isLocked}
+  <div class="card form">
+    <div class="form-row">
+      <span>试发给</span>
+      <div>
+        <textarea bind:value={trialNames} disabled={isBusy} rows="2" aria-label="试发给"></textarea>
+        <small class="muted">用户名、邮箱或用户 ID，一行一个，最多 {MAX_TRIAL_RECIPIENTS} 个{trialEntries.length > 1 ? `，现在 ${trialEntries.length} 个` : ''}</small>
+      </div>
+    </div>
+  </div>
+{/if}
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 {#if isConfirming}
   <p class="ok-banner">{summary}。发布后不能修改，只能停用。</p>
@@ -642,11 +674,11 @@
     <p>
       已经试发，手机上：
       {#each targets as target (target)}
-        <span class="status status-{seenOn.includes(target) ? 'resolved' : 'pending'}">{HAS_SERVER_SWITCH ? serverName(target) : ''}{seenOn.includes(target) ? '弹出来了' : '还没弹出来'}</span>
+        <span class="status status-{(seen[target]?.shown ?? 0) > 0 ? 'resolved' : 'pending'}">{HAS_SERVER_SWITCH ? serverName(target) : ''}{seenText(target)}</span>
       {/each}
     </p>
     <small class="muted">
-      把 App 划掉重开就会弹。{targets.length > 1 ? '手机上的账号在哪台，就只弹哪台的。' : ''}已经存成草稿，可以先关掉这一页。改了内容要重新试发；发给谁、结束时间、最低版本可以接着改
+      把 App 划掉重开就会弹。{targets.length > 1 ? '手机上的账号在哪台，就只弹哪台的。' : ''}已经存成草稿，可以先关掉这一页。改了内容要重新试发；发给谁、结束时间、版本可以接着改
     </small>
   </div>
 {/if}
@@ -660,14 +692,13 @@
     </button>
     {#if !isConfirming}
       <button class="btn" type="button" disabled={isBusy} title="指定用户的名单不会存" onclick={() => void saveAsDraft()}>存草稿</button>
-      <label>试发给 <input class="trial-names" bind:value={trialNames} disabled={isBusy} title="用户名、邮箱或用户 ID" /></label>
       {#if isTried}
-        <button class="btn" type="button" disabled={isBusy || contentProblem !== null} onclick={() => void sendTrial(true)}>再试发</button>
+        <button class="btn" type="button" disabled={isBusy || contentProblem !== null || trialProblem !== null} onclick={() => void sendTrial(true)}>再试发</button>
       {/if}
     {/if}
   {/if}
   {#if !isTried && !isLocked}
-    <button class="btn btn-primary" type="button" disabled={isBusy || contentProblem !== null} onclick={() => void sendTrial(false)}>
+    <button class="btn btn-primary" type="button" disabled={isBusy || contentProblem !== null || trialProblem !== null} onclick={() => void sendTrial(false)}>
       {isBusy ? '请稍等…' : '先试发'}
     </button>
   {:else}
@@ -681,10 +712,6 @@
   fieldset {
     min-width: 0;
     border: 0;
-  }
-
-  .trial-names {
-    width: 120px;
   }
 
   /* 文件名可能很长，手机上要能断开 */
