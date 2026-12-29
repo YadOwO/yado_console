@@ -81,7 +81,7 @@
   <header class="page-header wraps">
     <div class="page-title">
       <h1>截图识别</h1>
-      <p class="page-sub">芽豆账本怎么认付款截图。改完先测试，没变差才能发布；App 自动下载，下一张起用</p>
+      <p class="page-sub">芽豆账本怎么认付款截图。改完先测试，截图都认准才能发布；App 自动下载，下一张起用</p>
     </div>
     <div class="filters">
       <div class="segmented" role="group" aria-label="看什么">

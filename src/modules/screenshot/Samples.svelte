@@ -28,7 +28,8 @@
     unconfirmed: ['待确认', 'pending'],
     right: ['认对了', 'resolved'],
     partial: ['部分交给 AI', 'neutral'],
-    wrong: ['认错了', 'danger'],
+    wrong: ['没认准', 'danger'],
+    exempt: ['没认准，不拦发布', 'neutral'],
   };
 
   let samples = $state<ISample[] | null>(null);
@@ -59,8 +60,10 @@
       amount: reading?.amount ?? null,
       type: reading?.type ?? null,
       merchant: reading?.merchant ?? null,
+      paymentMethod: reading?.paymentMethod ?? null,
       account: reading?.accounts[0] ?? null,
       category: reading?.category ?? null,
+      isExempt: false,
     };
   }
 
@@ -116,10 +119,9 @@
 
   function save(event: SubmitEvent, sample: ISample): void {
     event.preventDefault();
-    const { amount, merchant, ...rest } = truth;
-    void run(() =>
-      updateSample(server, sample.id, { app: newApp, name, truth: { ...rest, amount: amount?.trim() || null, merchant: merchant?.trim() || null } }),
-    );
+    const { amount, merchant, paymentMethod } = truth;
+    const answer = { ...truth, amount: amount?.trim() || null, merchant: merchant?.trim() || null, paymentMethod: paymentMethod?.trim() || null };
+    void run(() => updateSample(server, sample.id, { app: newApp, name, truth: answer }));
   }
 
   function remove(sample: ISample): void {
@@ -151,7 +153,7 @@
   <button class="btn btn-primary" type="button" disabled={isBusy} onclick={() => fileInput?.click()}>{isBusy ? '请稍等…' : '传截图'}</button>
   <input bind:this={fileInput} type="file" accept="image/png,image/jpeg" multiple hidden onchange={(event) => void upload(event)} />
 </div>
-<p class="muted">只放真实的付款截图。dev 和线上共用，由 Mac 同步</p>
+<p class="muted">金额、付款方式、账户要手机认准，别的可以交给 AI。只放真实截图，dev 和线上共用</p>
 
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
@@ -194,6 +196,7 @@
                     <option value="income">收入</option>
                   </select>
                 </label>
+                <label class="form-row"><span>付款方式</span><input maxlength="60" placeholder="页面上的原文，连尾号；没写就空着" bind:value={truth.paymentMethod} /></label>
                 <label class="form-row"><span>商家</span><input maxlength="60" placeholder="看不出就空着" bind:value={truth.merchant} /></label>
                 {#each [{ label: '账户', key: 'account', list: options.accounts }, { label: '分类', key: 'category', list: options[truth.type ?? 'expense'] }] as const as row (row.key)}
                   <label class="form-row">
@@ -205,6 +208,7 @@
                   </label>
                 {/each}
               {/if}
+              <label class="check"><input type="checkbox" bind:checked={truth.isExempt} />改规则认不准，等 App 更新，先不拦发布</label>
               <div class="btn-row">
                 <button class="btn danger" type="button" disabled={isBusy} onclick={() => remove(sample)}>删掉</button>
                 <button class="btn btn-primary" disabled={isBusy}>{sample.truth === null ? '确认' : '保存'}</button>

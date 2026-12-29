@@ -51,7 +51,7 @@
         : test === null || tested !== text
           ? '改过了，先测试'
           : canPublish
-            ? '没有变差，可以发布'
+            ? '都认准了，可以发布'
             : '没通过，不能发布',
   );
 
@@ -125,13 +125,13 @@
   {#if test !== null && !isTesting}
     {#if test.error !== null}<p class="error-banner">{test.error}</p>{/if}
     {#if test.results.length > 0}
-      <p>{test.results.length} 张里 {test.results.filter((item) => !item.isPassed).length} 张{kind === 'rules' ? '变差' : '不对'}</p>
+      <p>{test.results.length} 张里 {test.results.filter((item) => !item.isPassed).length} 张{kind === 'rules' ? '没认准' : '不对'}</p>
     {/if}
     {#each test.results.filter((item) => !item.isPassed || item.notes.length > 0) as item, index (index)}
       <div>
         <span class="status" class:status-danger={!item.isPassed} class:status-pending={item.isPassed}>{item.name}</span>
         {#each item.problems as line (line)}<p>{line}</p>{/each}
-        {#each item.notes as line (line)}<p class="muted">本来就不对：{line}</p>{/each}
+        {#each item.notes as line (line)}<p class="muted">不拦发布：{line}</p>{/each}
       </div>
     {/each}
   {/if}
