@@ -22,6 +22,7 @@
     sendReply,
     statusLabel,
     updateTicketStatus,
+    uploadReplyImage,
     type IClientInfo,
     type IConversation,
     type IMessage,
@@ -29,6 +30,7 @@
     type TicketStatus,
   } from './api';
   import FeedbackImage from './FeedbackImage.svelte';
+  import { IMAGES_MAX_COUNT, prepareReplyImage, type IReplyImage } from './reply-image';
   import { queryParam } from '../../lib/router.svelte';
   import { listHrefFor } from './nav';
 
@@ -62,11 +64,16 @@
   let draft = $state('');
   let isSending = $state(false);
   let sendError = $state<string | null>(null);
+  /** 选好、等着随回复发出的图片 */
+  let images = $state<IReplyImage[]>([]);
+  /** 正在压缩选的图片 */
+  let isPreparing = $state(false);
+  let fileInput = $state<HTMLInputElement>();
   let isCopied = $state(false);
   let scroller = $state<HTMLElement>();
 
   /** 发送中或发送失败的回复：重试同样内容时沿用同一个 ID，网络抖动也不会重复回复 */
-  let pendingReply: { id: string; content: string } | null = null;
+  let pendingReply: { id: string; key: string } | null = null;
   /** 后台刷新是否进行中，避免重叠 */
   let isRefreshing = false;
 
@@ -76,7 +83,10 @@
   const latestTicket = $derived(conversation?.tickets.at(-1) ?? null);
   const content = $derived(draft.trim());
   const overflow = $derived(Math.max(content.length - MESSAGE_MAX_LENGTH, 0));
-  const canSend = $derived(conversation !== null && content.length > 0 && overflow === 0 && !isSending);
+  const canSend = $derived(
+    conversation !== null && (content.length > 0 || images.length > 0) && overflow === 0 && !isSending && !isPreparing,
+  );
+  const canAddImage = $derived(conversation !== null && images.length < IMAGES_MAX_COUNT && !isSending && !isPreparing);
   const rows = $derived(buildRows(messages, conversation?.tickets ?? []));
   const latestDevice = $derived(findLatestDevice(messages));
 
@@ -245,8 +255,74 @@
     }
   }
 
+  /** 把选的、粘贴的或拖进来的图片压缩好，放进待发送里；超出张数的不要 */
+  async function addImages(files: File[]): Promise<void> {
+    if (!canAddImage || files.length === 0) {
+      return;
+    }
+    const room = IMAGES_MAX_COUNT - images.length;
+    isPreparing = true;
+    sendError = files.length > room ? `一条最多 ${IMAGES_MAX_COUNT} 张图片，多的没加上` : null;
+    try {
+      // 一张一张来：大图同时解码很占内存
+      for (const file of files.slice(0, room)) {
+        images.push(await prepareReplyImage(file));
+      }
+    } catch (error) {
+      sendError = errorMessage(error);
+    } finally {
+      isPreparing = false;
+    }
+  }
+
+  /** 去掉一张待发送的图片 */
+  function removeImage(image: IReplyImage): void {
+    URL.revokeObjectURL(image.previewUrl);
+    images = images.filter((item) => item.id !== image.id);
+  }
+
+  /** 去掉全部待发送的图片，并释放预览 */
+  function clearImages(): void {
+    images.forEach((image) => URL.revokeObjectURL(image.previewUrl));
+    images = [];
+  }
+
+  /** 选完文件；清空输入框，下次选同一个文件也能触发 */
+  function onFilesChosen(event: Event & { currentTarget: HTMLInputElement }): void {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = '';
+    void addImages(files);
+  }
+
+  /** 粘贴截图；从文档里复制的内容常同时带文字和图片，这时按文字粘贴 */
+  function onPaste(event: ClipboardEvent): void {
+    const data = event.clipboardData;
+    const files = Array.from(data?.files ?? []).filter((file) => file.type.startsWith('image/'));
+    if (files.length === 0 || data?.types.includes('text/plain')) {
+      return;
+    }
+    event.preventDefault();
+    void addImages(files);
+  }
+
+  /** 把图片拖进回复区；拦住默认行为，免得浏览器离开页面去打开它 */
+  function onDrop(event: DragEvent): void {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (files.length > 0) {
+      event.preventDefault();
+      void addImages(files);
+    }
+  }
+
+  /** 拖着文件经过时允许放下；拖文字照旧 */
+  function onDragOver(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) {
+      event.preventDefault();
+    }
+  }
+
   /**
-   * 发送回复。
+   * 发送回复：先逐张传图片，都传好了再发消息；中途失败时重试只传没传过的。
    *
    * @param shouldResolve 为 true 时发送成功后把最新一单标记为已处理
    */
@@ -254,14 +330,24 @@
     if (!canSend) {
       return;
     }
-    const reply = pendingReply?.content === content ? pendingReply : { id: crypto.randomUUID(), content };
+    const text = content;
+    const imageIds = images.map((image) => image.id);
+    const key = JSON.stringify([text, imageIds]);
+    const reply = pendingReply?.key === key ? pendingReply : { id: crypto.randomUUID(), key };
     pendingReply = reply;
     isSending = true;
     sendError = null;
     try {
-      const message = await sendReply(server, id, reply.id, reply.content);
+      for (const image of images) {
+        if (!image.isUploaded) {
+          await uploadReplyImage(server, id, image.id, image.file);
+          image.isUploaded = true;
+        }
+      }
+      const message = await sendReply(server, id, reply.id, text, imageIds);
       pendingReply = null;
       draft = '';
+      clearImages();
       appendMessage(message);
       await scrollToBottom();
       if (shouldResolve && latestTicket?.status === 'pending') {
@@ -269,8 +355,9 @@
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        // 消息 ID 冲突：下次换一个新 ID
+        // 消息或图片的 ID 用不了了（图片可能已被清理，或上次其实发出去了）：下次都换新 ID，图片重传
         pendingReply = null;
+        images = images.map((image) => ({ ...image, id: crypto.randomUUID(), isUploaded: false }));
       }
       sendError = errorMessage(error);
     } finally {
@@ -300,7 +387,11 @@
 
   onMount(() => {
     void loadInitial();
-    return pollWhileVisible(() => void refreshLatest(), POLL_INTERVAL_MS);
+    const stopPolling = pollWhileVisible(() => void refreshLatest(), POLL_INTERVAL_MS);
+    return () => {
+      stopPolling();
+      clearImages();
+    };
   });
 </script>
 
@@ -412,6 +503,8 @@
 
   <form
     class="composer"
+    ondragover={onDragOver}
+    ondrop={onDrop}
     onsubmit={(event) => {
       event.preventDefault();
       void send(false);
@@ -423,9 +516,31 @@
       placeholder="回复用户…（⌘ / Ctrl + Enter 发送）"
       aria-label="回复内容"
       disabled={conversation === null}
+      readonly={isSending}
       onkeydown={onKeydown}
+      onpaste={onPaste}
     ></textarea>
-    <div class="composer-bar">
+    {#if images.length > 0}
+      <div class="images">
+        {#each images as image (image.id)}
+          <div class="pending">
+            <img src={image.previewUrl} alt="待发送的图片" />
+            <button class="btn" type="button" disabled={isSending} onclick={() => removeImage(image)}>去掉</button>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    <input bind:this={fileInput} type="file" accept="image/*" multiple hidden onchange={onFilesChosen} />
+    <div class="inline">
+      <button
+        class="btn add-image"
+        type="button"
+        title="也可以直接粘贴或拖进来，最多 {IMAGES_MAX_COUNT} 张"
+        disabled={!canAddImage}
+        onclick={() => fileInput?.click()}
+      >
+        {isPreparing ? '处理中…' : '加图片'}
+      </button>
       {#if sendError !== null}
         <span class="send-error">{sendError}</span>
       {/if}
@@ -544,6 +659,10 @@
     gap: 8px;
   }
 
+  .from-admin .images {
+    justify-content: flex-end;
+  }
+
   .bubble {
     padding: 8px 12px;
     border: 1px solid var(--line);
@@ -604,12 +723,22 @@
     border-radius: var(--radius);
   }
 
-  .composer-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
+  /* 待发送的图片：缩略图下面一个「去掉」 */
+  .pending {
+    display: grid;
+    gap: 4px;
+  }
+
+  .pending img {
+    max-width: 180px;
+    height: 72px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+
+  /* 把后面的发送按钮推到右边 */
+  .add-image {
+    margin-right: auto;
   }
 
   .send-error {

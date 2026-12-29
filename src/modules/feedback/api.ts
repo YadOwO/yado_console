@@ -71,7 +71,7 @@ export interface IConversation {
   tickets: ITicket[];
 }
 
-/** 用户随消息发来的一张图片 */
+/** 消息里的一张图片，用户或管理员发的 */
 export interface IFeedbackImage {
   id: string;
   /** 像素宽 */
@@ -169,20 +169,42 @@ export function fetchImage(server: ServerId, imageId: string): Promise<Blob> {
 }
 
 /**
+ * 传一张回复用的图片，都传好后再调 sendReply 带上它们的 ID。
+ *
+ * @param server 对话所在的服务器
+ * @param imageId 客户端生成的图片 ID；同一个 ID 重传直接算成功
+ * @param file 压缩好的 JPEG，不超过 1 MiB
+ */
+export async function uploadReplyImage(
+  server: ServerId,
+  conversationId: string,
+  imageId: string,
+  file: File,
+): Promise<void> {
+  await request<null>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}/images/${imageId}`, {
+    method: 'POST',
+    file,
+  });
+}
+
+/**
  * 回复用户。
  *
  * @param server 对话所在的服务器
  * @param messageId 客户端生成的消息 ID；重试时沿用同一个，后端据此去重
+ * @param content 正文；带了图片时可以为空
+ * @param imageIds 已经传好的图片 ID，按显示顺序
  */
 export function sendReply(
   server: ServerId,
   conversationId: string,
   messageId: string,
   content: string,
+  imageIds: string[],
 ): Promise<IMessage> {
   return request<IMessage>(HUBS[server], `/v1/admin/feedback/conversations/${conversationId}/messages`, {
     method: 'POST',
-    body: { id: messageId, content },
+    body: { id: messageId, content, imageIds: imageIds.length > 0 ? imageIds : undefined },
   });
 }
 

@@ -55,7 +55,7 @@
     <span class="muted">图片已过期</span>
   {:else if url !== null}
     <a href={url} target="_blank" rel="noopener" title="看原图（{image.width} × {image.height}）">
-      <img src={url} alt="用户发来的图片" />
+      <img src={url} alt="反馈图片" />
     </a>
   {:else if loadError !== null}
     <button class="btn" type="button" title={loadError} onclick={() => (attempt += 1)}>重试</button>
