@@ -168,6 +168,8 @@
 
   /** 每台服务器上试发的那条 */
   let trialIds = $state<IDraftContent['trialIds']>(initial?.trialIds ?? {});
+  /** 已经被新试发换掉、还没停用的旧试发；中途失败时留着，下次试发再停 */
+  let staleTrials: { target: ServerId; id: string }[] = [];
   /** 试发时的内容；草稿里记着试发过的，内容就是存下来的这份 */
   // svelte-ignore state_referenced_locally
   let triedKey = $state(Object.keys(trialIds).length > 0 ? contentKey : null);
@@ -446,8 +448,13 @@
       }
       const isResend = isAgain || triedKey !== contentKey;
       await uploadFiles();
-      const replaced = isResend ? trialIds : {};
       if (isResend) {
+        for (const { id: target } of SERVERS) {
+          const old = trialIds[target];
+          if (old !== undefined) {
+            staleTrials.push({ target, id: old });
+          }
+        }
         trialIds = {};
         seen = {};
       }
@@ -463,23 +470,56 @@
         trialIds = { ...trialIds, [target]: sent.id };
       }
       await storeDraft();
-      for (const { id: target } of SERVERS) {
-        const old = replaced[target];
-        if (old !== undefined) {
-          await stopAnnouncement(target, old);
+      // 一台停不掉不影响其他台，留到下次试发再停
+      const failures: string[] = [];
+      for (const stale of [...staleTrials]) {
+        try {
+          await stopAnnouncement(stale.target, stale.id);
+          staleTrials = staleTrials.filter((item) => item !== stale);
+        } catch (error) {
+          failures.push(`${serverName(stale.target)}：${errorMessage(error)}`);
         }
+      }
+      if (failures.length > 0) {
+        throw new Error(
+          `试发已经发出去了，但上一次试发的没停掉（${failures.join('；')}）。它只有试发账号看得到，一天后自己结束，也可以到公告列表里停用`,
+        );
       }
     });
   }
 
+  /** 公告里发布后不能改的内容，按固定顺序拼成一串用来比较；没有的都算 null，不受字段顺序和缺省写法影响 */
+  function fingerprintOf(
+    content: Pick<IPublishRequest, 'type' | 'texts' | 'media' | 'action' | 'gift' | 'minVersion' | 'endsAt'>,
+  ): string {
+    const { action } = content;
+    return JSON.stringify([
+      content.type,
+      content.minVersion,
+      content.endsAt === null ? null : new Date(content.endsAt).getTime(),
+      action?.kind ?? null,
+      action?.kind === 'page' ? action.page : null,
+      action?.kind === 'web' ? action.url : null,
+      content.gift === null
+        ? null
+        : [content.gift.points, content.gift.pointsValidDays, content.gift.membershipDays, content.gift.allowsNewAccounts],
+      LANGUAGES.map(({ id: language }) => {
+        const [text, clips] = [content.texts[language], content.media?.[language]];
+        return [
+          text?.title ?? null,
+          text?.body ?? null,
+          clips?.light.videoUrl ?? null,
+          clips?.light.imageUrl ?? null,
+          clips?.dark?.videoUrl ?? null,
+          clips?.dark?.imageUrl ?? null,
+        ];
+      }),
+    ]);
+  }
+
   /** 服务器返回的是不是这次发的：同一份草稿早就发过时，返回的是原来那条，这次改的不会生效 */
   function isSameAsSent(result: IAnnouncement, sent: IPublishRequest): boolean {
-    return (
-      LANGUAGES.every(({ id: language }) => {
-        const [left, right] = [result.texts[language], sent.texts[language]];
-        return left?.title === right?.title && (left?.body ?? null) === (right?.body ?? null);
-      }) && result.recipientCount === (sent.recipients?.length ?? 0)
-    );
+    return fingerprintOf(result) === fingerprintOf(sent) && result.recipientCount === (sent.recipients?.length ?? 0);
   }
 
   /** 发到还没成功的服务器 */
@@ -668,7 +708,11 @@
 {/if}
 {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 {#if isConfirming}
-  <p class="ok-banner">{summary}。发布后不能修改，只能停用。</p>
+  <p class="ok-banner">
+    {summary}。发布后不能修改，只能停用。{#if initial !== null && !isTargeted}<strong
+        >这是从草稿打开的，草稿不会记住「指定用户」，这次不是只发给名单里的人。只想发给部分人，点「再改改」重新勾上并核对名单。</strong
+      >{/if}
+  </p>
 {:else if isTried && !isLocked}
   <div class="card form">
     <p>
