@@ -135,7 +135,7 @@
   <header class="page-header wraps">
     <div class="page-title">
       <h1>公告</h1>
-      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物隔天再提醒，最多三次。发布后不能改，只能停用</p>
+      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物隔天再提醒，最多三次。先试发给自己看过才能发，发布后不能改，只能停用</p>
     </div>
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => navigate(withServer('/announcements', id), { replace: true })} />
@@ -149,7 +149,11 @@
     <Composer
       {server}
       draft={openedDraft}
-      onCancel={() => (isComposing = false)}
+      onCancel={() => {
+        isComposing = false;
+        // 试发时存过草稿，取消后要看得到
+        void loadDrafts();
+      }}
       onDone={(warning) => {
         isComposing = false;
         draftError = warning ?? null;
@@ -169,7 +173,7 @@
             <strong>{draft.texts['zh-Hans']?.title || '没写标题'}</strong>
             {#if draft.gift !== null}<span class="pill">{giftText(draft.gift)}</span>{/if}
           </div>
-          <p class="muted">{draft.isByAgent ? 'Agent 写的' : '自己存的'} · {formatTime(draft.updatedAt)}改</p>
+          <p class="muted">{draft.isByAgent ? 'Agent 写的' : '自己存的'} · {formatTime(draft.updatedAt)}改{Object.keys(draft.trialIds).length > 0 ? ' · 试发过' : ''}</p>
           <div class="btn-row">
             <button class="btn danger" type="button" onclick={() => void removeDraft(draft)}>删除</button>
             <button class="btn btn-primary" type="button" onclick={() => compose(draft)}>接着写</button>
@@ -196,6 +200,7 @@
           <div class="inline">
             <span class="status status-{state.tone}">{state.label}</span>
             <span class="tag">{TYPE_LABELS[item.type]}</span>
+            {#if item.isTrial}<span class="tag">试发</span>{/if}
             <strong>{item.texts['zh-Hans'].title}</strong>
             {#if item.gift !== null}<span class="pill">{giftText(item.gift)}</span>{/if}
             {#if item.isByAgent}<span class="muted">Agent 发的</span>{/if}
