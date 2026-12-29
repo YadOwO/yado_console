@@ -2,7 +2,7 @@
  * 截图识别的管理接口：yado_ai `/v1/admin/yadoa/screenshot`，结构以 yado_ai 的 openapi.json 为准。
  *
  * 芽豆账本认付款截图，先用手机上的规则（rules），拿不准的才交给 AI，随图带一段说明（prompts）。两样都在这里改：
- * 先测试，拿真实的付款截图和现在的比，没有变差的才能发布；发布过的可以退回上一版。美国、广州各发各的，测试截图几台共用一批。
+ * 先测试，真实的付款截图都认准了才能发布；发布过的可以退回上一版。美国、广州各发各的，测试截图几台共用一批。
  */
 import { AIS } from '../../lib/ai';
 import type { ServerId } from '../../lib/config';
@@ -83,9 +83,9 @@ export interface ITest {
     sampleId: string;
     name: string;
     isPassed: boolean;
-    /** 比现在差的，有一条就不能发布 */
+    /** 没认准的，有一条就不能发布 */
     problems: string[];
-    /** 现在就不对、这次也没改好的 */
+    /** 只提醒、不拦发布的 */
     notes: string[];
   }[];
   error: string | null;
@@ -98,8 +98,12 @@ export interface ITruth {
   amount: string | null;
   type: 'expense' | 'income' | null;
   merchant: string | null;
+  /** 页面上「付款方式」写的字，连尾号；没写的为 null */
+  paymentMethod: string | null;
   account: string | null;
   category: string | null;
+  /** 要等 App 更新才认得准的：照样测，不拦发布 */
+  isExempt: boolean;
 }
 
 /** 一张测试截图 */
@@ -111,10 +115,10 @@ export interface ISample {
   /** 还没确认为 null，不参加测试 */
   truth: ITruth | null;
   /** 按现在的规则认成什么；Mac 还没认为 null */
-  reading: (Omit<ITruth, 'shouldRecord' | 'account'> & { isRead: boolean; accounts: string[] }) | null;
-  /** reading 等 Mac 认，unconfirmed 等确认，right 认对了，partial 有几项交给 AI，wrong 有认错的 */
-  status: 'reading' | 'unconfirmed' | 'right' | 'partial' | 'wrong';
-  /** 认错了或交给 AI 的是哪几项 */
+  reading: (Omit<ITruth, 'shouldRecord' | 'account' | 'isExempt'> & { isRead: boolean; accounts: string[] }) | null;
+  /** reading 等 Mac 认，unconfirmed 等确认，right 认对了，partial 有几项交给 AI，wrong 没认准（拦发布），exempt 没认准但先不拦发布 */
+  status: 'reading' | 'unconfirmed' | 'right' | 'partial' | 'wrong' | 'exempt';
+  /** 没认准、交给 AI 的是哪几项 */
   details: string[];
 }
 
