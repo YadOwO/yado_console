@@ -11,13 +11,14 @@
   import { onMount, untrack } from 'svelte';
 
   import { describeAiError } from '../../lib/ai';
-  import { isAuthenticated, signIn } from '../../lib/auth';
+  import { isAuthenticated } from '../../lib/auth';
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { IS_DEV_ENV, parseServer, SERVERS, serverName, withServer, type ServerId } from '../../lib/config';
   import { readAsDataUrl } from '../../lib/file';
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
+  import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
     fetchTierSettings,
     PROBE_IMAGE_MAX_BYTES,
@@ -251,16 +252,7 @@
   {/if}
 
   {#if needsSignIn}
-    <div class="empty sign-in">
-      <p>
-        {#if server === 'us'}
-          AI 设置在 AI 服务上，要重新登录一次才能看
-        {:else}
-          {serverName(server)}的 AI 设置要用{serverName(server)}的管理员账号再登录一次
-        {/if}
-      </p>
-      <button class="btn btn-primary" type="button" onclick={() => void signIn(server)}>登录{serverName(server)}</button>
-    </div>
+    <SignInPrompt {server} />
   {:else if isLoading}
     <p class="empty">加载中…</p>
   {:else if settings !== null && probe !== undefined}
