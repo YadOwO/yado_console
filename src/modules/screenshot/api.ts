@@ -91,9 +91,6 @@ export interface ITest {
   error: string | null;
 }
 
-/** 截图是哪个 App 的 */
-export type SampleApp = 'wechat' | 'alipay';
-
 /** 标准答案；看不出来的为 null，不比 */
 export interface ITruth {
   /** 提现、还款、退款、不是付款页的为 false：不能直接记成收支 */
@@ -108,7 +105,8 @@ export interface ITruth {
 /** 一张测试截图 */
 export interface ISample {
   id: string;
-  app: SampleApp;
+  /** 分在哪一类，自己起的名字，如 微信、美团 */
+  app: string;
   name: string;
   /** 还没确认为 null，不参加测试 */
   truth: ITruth | null;
@@ -153,7 +151,7 @@ export async function fetchSamples(server: ServerId): Promise<ISample[]> {
 }
 
 /** 传一张截图 */
-export function uploadSample(server: ServerId, app: SampleApp, file: File): Promise<unknown> {
+export function uploadSample(server: ServerId, app: string, file: File): Promise<unknown> {
   return request(AIS[server], `${BASE}/samples`, { method: 'POST', query: { app }, file });
 }
 
@@ -162,7 +160,7 @@ export function fetchSampleImage(server: ServerId, id: string): Promise<Blob> {
   return requestBlob(AIS[server], `${BASE}/samples/${id}/image`);
 }
 
-/** 改名字、确认标准答案 */
+/** 改类型、名字，确认标准答案 */
 export function updateSample(server: ServerId, id: string, change: Pick<ISample, 'app' | 'name'> & { truth: ITruth }): Promise<unknown> {
   return request(AIS[server], `${BASE}/samples/${id}`, { method: 'PUT', body: change });
 }

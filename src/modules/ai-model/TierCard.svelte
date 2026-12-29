@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * 一档 AI 的设置卡片：在编辑框里改 JSON，测试通过后发布，或者退回上一版。
+   * 一档 AI 的设置卡片：点选通义千问或 DeepSeek，也可以在编辑框里改 JSON，测试通过后发布，或者退回上一版。
    *
    * 发布只在最近一次测试通过、编辑框和测试时的一样、还没过 passedUntil（10 分钟）时能点；以 yado_ai 为准，前端只是提前拦住。
    * 发布、退回成功后页面换成接口返回的数据，这张卡片随之重建，编辑框回到新的配置。
@@ -74,9 +74,6 @@
 
   /** 解析编辑框：能用时给出对象和规范化写法（用来比较改没改过），不能用时给出原因 */
   function parseConfig(text: string): { config: object; normalized: string } | { problem: string } {
-    if (text.trim() === '') {
-      return { problem: '编辑框空着，要写一个 JSON 对象' };
-    }
     let value: unknown;
     try {
       value = JSON.parse(text);
@@ -84,7 +81,7 @@
       return { problem: `JSON 格式不对：${errorMessage(error)}` };
     }
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      return { problem: '最外层要是用 { } 包起来的对象' };
+      return { problem: '要写成用 { } 包起来的对象' };
     }
     return { config: value, normalized: canonicalJson(value) };
   }
@@ -140,19 +137,19 @@
         return '测试没通过，不能发布';
       }
       if (isSameAsLive) {
-        return '测试通过，与当前线上配置一致，无需发布';
+        return '测试通过，和现在用的一样，不用发布';
       }
       return canPublish && until !== null
-        ? `测试通过，${formatTime(until)} 前可点发布（发布后立即生效）`
-        : '测试结果已过 10 分钟有效期，请重新测试后再发布';
+        ? `测试通过，${formatTime(until)} 前可以发布`
+        : '测试过了 10 分钟，要重新测试';
     }
     if (probeProblem !== null) {
       return `${probeProblem}，填好才能测试`;
     }
     if (isSameAsLive) {
-      return '与当前线上配置一致，可直接点「测试」验证，修改后可发布';
+      return '和现在用的一样';
     }
-    return lastTest === null ? '先点「测试」，通过后 10 分钟内可点发布（发布后立即生效）' : '配置已修改，请重新测试后再发布';
+    return lastTest === null ? '先测试，通过后 10 分钟内可以发布' : '改过了，先测试';
   });
 
   // 测试通过后，到了截止时刻刷新一下 now，让「发布」变灰
@@ -220,7 +217,7 @@
       return;
     }
     const { config } = parsed;
-    if (!window.confirm(`把「${label}」的这份配置发布到${serverName(server)}？发布后${serverName(server)}的 AI 就按它来。`)) {
+    if (!window.confirm(`把「${label}」的这份配置发布到${serverName(server)}？马上生效。`)) {
       return;
     }
     void run('publish', async () => {
@@ -234,7 +231,7 @@
   function savePoints(event: SubmitEvent): void {
     event.preventDefault();
     const next = draftPoints;
-    if (next === null || !window.confirm(`把${serverName(server)}的「${label}」改成每次扣 ${next} 点？马上对所有用户生效。`)) {
+    if (next === null || !window.confirm(`把${serverName(server)}的「${label}」改成每次扣 ${next} 点？马上生效。`)) {
       return;
     }
     void run('points', async () => {
@@ -286,11 +283,20 @@
       </label>
       <button class="btn" disabled={busy !== null || draftPoints === perTurn}>{busy === 'points' ? '正在改…' : '改点数'}</button>
       <span class="muted small">
-        {updatedAt === null ? '代码默认，还没改过' : `${formatTime(updatedAt)} 改的，操作人 ${updatedBy}`}
+        {updatedAt === null ? '还没改过' : `${formatTime(updatedAt)} 改的，操作人 ${updatedBy}`}
       </span>
     </form>
   {:else if tier.points}
-    <p class="muted small">每次扣 {tier.points.perTurn} 点（写在代码里，这里改不了）</p>
+    <p class="muted small">每次扣 {tier.points.perTurn} 点（这里改不了）</p>
+  {/if}
+
+  {#if tier.choices?.length}
+    <div class="segmented" role="group" aria-label="用哪个模型">
+      {#each tier.choices as { label: name, config } (name)}
+        {@const text = formatConfig(config)}
+        <button type="button" aria-pressed={draft === text} disabled={busy !== null} onclick={() => (draft = text)}>{name}</button>
+      {/each}
+    </div>
   {/if}
 
   <textarea
@@ -306,10 +312,7 @@
 
   {#if isConfirmingRevert && tier.previous !== null}
     <div class="sunken">
-      <p>
-        退回成上一版（{tier.previous.source === 'default' ? '代码默认' : '之前在 console 里设置的'}），不用测试，{serverName(server)}的 AI
-        马上按它来：
-      </p>
+      <p>退回上一版（{tier.previous.source === 'default' ? '代码默认' : 'console 里设置的'}），不用测试，马上生效：</p>
       <pre class="mono">{formatConfig(tier.previous.config)}</pre>
       <div class="btn-row">
         <button class="btn" type="button" onclick={() => (isConfirmingRevert = false)}>取消</button>
@@ -328,7 +331,6 @@
       class="btn"
       type="button"
       disabled={busy !== null || tier.previous === null || isConfirmingRevert}
-      title={tier.previous === null ? '还没有可以退回的版本' : undefined}
       onclick={() => (isConfirmingRevert = true)}
     >
       {busy === 'revert' ? '正在退回…' : '退回上一版'}
@@ -340,7 +342,7 @@
       {busy === 'publish' ? '正在发布…' : '发布到线上'}
     </button>
   </div>
-  <p class="muted small hint">{busy === 'test' ? '正在测试，文字、图片各调一次模型，要几秒…' : publishHint}</p>
+  <p class="muted small hint">{busy === 'test' ? '文字、图片各调一次模型，要几秒…' : publishHint}</p>
 
   {#if lastTest !== null}
     <ul class="list results" aria-label="测试结果">
@@ -370,6 +372,11 @@
 </article>
 
 <style>
+  /* 卡片竖着排，选模型的不拉满一行 */
+  .segmented {
+    align-self: flex-start;
+  }
+
   .small {
     font-size: 13px;
   }
