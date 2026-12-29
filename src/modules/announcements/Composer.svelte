@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * 写一条公告：左边填，右边预览，确认后发布。
+   * 写一条公告：左边填，右边预览，确认后发布；没写完可以存草稿。打开 agent 或自己存的草稿时先填好。
    *
    * 发布后不能改、不能删，所以先预览、再确认。选了两台服务器时同一个公告 ID 先后发到两台，
    * 哪台没成功就只重试哪台；有一台已经发出去后内容锁住，免得两台不一样。
@@ -13,16 +13,21 @@
   import { fetchMemberships } from '../memberships/api';
   import {
     APP_PAGES,
+    deleteDraft,
     giftText,
     LANGUAGES,
     MAX_RECIPIENTS,
     primaryLabel,
     publishAnnouncement,
     resolveUsers,
+    saveDraft,
     TYPE_LABELS,
     type Action,
     type AnnouncementType,
+    type IAnnouncement,
     type IContent,
+    type IDraft,
+    type IPublishRequest,
     type IResolvedUsers,
     type Language,
   } from './api';
@@ -32,39 +37,56 @@
   interface IProps {
     /** 打开时选中的服务器 */
     server: ServerId;
-    /** 全部发完 */
-    onDone: () => void;
+    /** 接着写的草稿；没有时从空白开始 */
+    draft: IDraft | null;
+    /** 全部发完或存好草稿；warning 是事情办成了、但还要让人知道的问题 */
+    onDone: (warning?: string) => void;
     /** 不写了 */
     onCancel: () => void;
   }
 
-  const { server, onDone, onCancel }: IProps = $props();
+  const { server, draft, onDone, onCancel }: IProps = $props();
 
   const PRODUCT = 'yadoa';
   const TYPES: readonly AnnouncementType[] = ['feature', 'notice', 'greeting', 'gift'];
   /** 通知、祝福、礼物默认多少天后结束，免得很久没打开 App 的人回来还看到旧通知、过了节的祝福 */
   const DEFAULT_DAYS = 14;
 
-  /** 这条公告的 ID，重试时不变，不会多发一条 */
-  const id = crypto.randomUUID();
+  /** datetime-local 输入框要的本地时间：先扣掉时差再截 */
+  function toLocalInput(date: Date): string {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  }
 
-  let type = $state<AnnouncementType>('feature');
+  // 草稿只在打开时读一次，之后以表单里的为准；换一份草稿时列表页会重新建这个组件
   // svelte-ignore state_referenced_locally
-  let targets = $state<ServerId[]>([server]);
+  const initial = draft;
+  // svelte-ignore state_referenced_locally
+  const initialTargets = initial === null ? [server] : SERVERS.map((item) => item.id).filter((item) => initial.targets.includes(item));
+
+  /** 这条公告的 ID，重试时不变，不会多发一条；草稿用草稿的 ID，同一份草稿也不会发出两条 */
+  const id = initial?.id ?? crypto.randomUUID();
+
+  /** 草稿里一种语言的文字 */
+  const textOf = (language: Language) => ({ title: initial?.texts[language]?.title ?? '', body: initial?.texts[language]?.body ?? '' });
+
+  let type = $state<AnnouncementType>(initial?.type ?? 'feature');
+  let targets = $state<ServerId[]>(initialTargets);
   let texts = $state<Record<Language, { title: string; body: string }>>({
-    'zh-Hans': { title: '', body: '' },
-    'zh-Hant': { title: '', body: '' },
-    en: { title: '', body: '' },
+    'zh-Hans': textOf('zh-Hans'),
+    'zh-Hant': textOf('zh-Hant'),
+    en: textOf('en'),
   });
+  /** 草稿里已经传好的视频和图片；重新选文件或清除后不再用 */
+  let savedMedia = $state(initial?.media ?? null);
   let files = $state<File[]>([]);
   let fileInput = $state<HTMLInputElement>();
-  let actionKind = $state<'none' | Action['kind']>('none');
-  let page = $state(APP_PAGES[0]?.id ?? '');
-  let url = $state('');
-  let hasGift = $state(false);
-  let gift = $state({ points: 0, pointsValidDays: 30, membershipDays: 0, allowsNewAccounts: false });
-  let minVersion = $state('');
-  let endsAt = $state('');
+  let actionKind = $state<'none' | Action['kind']>(initial?.action?.kind ?? 'none');
+  let page = $state(initial?.action?.kind === 'page' ? initial.action.page : (APP_PAGES[0]?.id ?? ''));
+  let url = $state(initial?.action?.kind === 'web' ? initial.action.url : '');
+  let hasGift = $state((initial?.gift ?? null) !== null);
+  let gift = $state(initial?.gift ?? { points: 0, pointsValidDays: 30, membershipDays: 0, allowsNewAccounts: false });
+  let minVersion = $state(initial?.minVersion ?? '');
+  let endsAt = $state(initial?.endsAt ? toLocalInput(new Date(initial.endsAt)) : '');
   /** 自动填的结束时间，换成「新功能」时只清掉它，不动手填的 */
   let defaultEndsAt = '';
   let isTargeted = $state(false);
@@ -107,6 +129,10 @@
     if (endsAt !== '' && new Date(endsAt) <= new Date()) return '结束时间已经过了';
     if (grouped.problem !== null) return grouped.problem;
     if (targets.length === 0) return '还没选发到哪台服务器';
+    if (savedMedia !== null) {
+      const missing = targets.find((target) => savedMedia?.[target] === undefined);
+      if (missing !== undefined) return `草稿里的视频没传到${serverName(missing)}，重新选一次文件`;
+    }
     if (isTargeted && targets.length > 1) return '指定用户时只能选一台服务器，两台的账号不通用';
     if (isTargeted && (resolved === null || resolved.found.length === 0)) return '还没核对名单';
     if (isTargeted && resolved !== null && resolved.found.length > MAX_RECIPIENTS) {
@@ -133,9 +159,7 @@
     const previous = type;
     type = next;
     if (previous === 'feature' && next !== 'feature' && endsAt === '') {
-      const date = new Date(Date.now() + DEFAULT_DAYS * 86_400_000);
-      // datetime-local 要本地时间，先扣掉时差再截
-      defaultEndsAt = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      defaultEndsAt = toLocalInput(new Date(Date.now() + DEFAULT_DAYS * 86_400_000));
       endsAt = defaultEndsAt;
     } else if (next === 'feature' && endsAt !== '' && endsAt === defaultEndsAt) {
       endsAt = '';
@@ -156,7 +180,14 @@
     input.value = '';
     if (chosen.length > 0) {
       files = chosen;
+      savedMedia = null;
     }
+  }
+
+  /** 不要视频了 */
+  function clearMedia(): void {
+    files = [];
+    savedMedia = null;
   }
 
   /** 做一件要联网的事，出错时显示原因 */
@@ -217,48 +248,118 @@
     }
   }
 
+  /** 要用到的几台都登录了才往下走 */
+  async function requireSignedIn(servers: readonly ServerId[]): Promise<void> {
+    const signedOut: ServerId[] = [];
+    for (const target of servers) {
+      if (!(await isAuthenticated(target))) {
+        signedOut.push(target);
+      }
+    }
+    if (signedOut.length > 0) {
+      const missing = signedOut.map(serverName).join('和');
+      throw new Error(`还没登录${missing}，先在新标签页打开公告页、切到${missing}登录，再回来重试`);
+    }
+  }
+
+  /** 写了标题的几种语言，去掉首尾空白 */
+  function filledTexts(): Partial<Record<Language, { title: string; body: string | null }>> {
+    const content: Partial<Record<Language, { title: string; body: string | null }>> = {};
+    for (const { id: language } of LANGUAGES) {
+      const title = texts[language].title.trim();
+      const body = texts[language].body.trim() || null;
+      if (title !== '') {
+        content[language] = { title, body };
+      }
+    }
+    return content;
+  }
+
+  /** 主按钮去哪 */
+  function currentAction(): Action | null {
+    if (sendsGift || actionKind === 'none') {
+      return null;
+    }
+    return actionKind === 'page' ? { kind: 'page', page } : { kind: 'web', url: url.trim() };
+  }
+
+  /** 存草稿：没写完也能存；新选的视频先传到勾上的几台 */
+  function saveAsDraft(): Promise<void> {
+    return run(async () => {
+      let media: IDraft['media'] = savedMedia;
+      if (files.length > 0) {
+        if (grouped.problem !== null) {
+          throw new Error(grouped.problem);
+        }
+        if (targets.length === 0) {
+          throw new Error('有视频时要先选发到哪台服务器');
+        }
+        await requireSignedIn(targets);
+        media = {};
+        for (const target of targets) {
+          media[target] = (await uploadClips(target, PRODUCT, grouped.clips)) ?? undefined;
+        }
+      }
+      const text = (language: Language) => ({ title: texts[language].title.trim(), body: texts[language].body.trim() || null });
+      await saveDraft(id, {
+        product: PRODUCT,
+        type,
+        targets,
+        // 只写了正文的也存下来，和发布不一样
+        texts: { 'zh-Hans': text('zh-Hans'), 'zh-Hant': text('zh-Hant'), en: text('en') },
+        media,
+        action: currentAction(),
+        // 数字框清空后是 null，当 0 存
+        gift: sendsGift ? { ...gift, points: gift.points || 0, pointsValidDays: gift.pointsValidDays || 0, membershipDays: gift.membershipDays || 0 } : null,
+        minVersion: minVersion.trim() || null,
+        endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
+      });
+      onDone();
+    });
+  }
+
+  /** 服务器返回的是不是这次发的：同一份草稿早就发过时，返回的是原来那条，这次改的不会生效 */
+  function isSameAsSent(result: IAnnouncement, sent: IPublishRequest): boolean {
+    return (
+      LANGUAGES.every(({ id: language }) => {
+        const [left, right] = [result.texts[language], sent.texts[language]];
+        return left?.title === right?.title && (left?.body ?? null) === (right?.body ?? null);
+      }) && result.recipientCount === (sent.recipients?.length ?? 0)
+    );
+  }
+
   /** 发到还没成功的服务器 */
   function publish(): Promise<void> {
     return run(async () => {
       const pending = targets.filter((item) => !published.includes(item));
       // 发之前先看要发的几台都登录了没有：发出去一台内容就锁住，不能等发到一半才发现另一台没登录
-      const signedOut: ServerId[] = [];
-      for (const target of pending) {
-        if (!(await isAuthenticated(target))) {
-          signedOut.push(target);
-        }
-      }
-      if (signedOut.length > 0) {
-        const missing = signedOut.map(serverName).join('和');
-        throw new Error(`还没登录${missing}，先在新标签页打开公告页、切到${missing}登录，再回来点发布`);
-      }
-      const content: Partial<Record<Language, { title: string; body: string | null }>> = {};
-      for (const { id: language } of LANGUAGES) {
-        const title = texts[language].title.trim();
-        if (title !== '') {
-          content[language] = { title, body: texts[language].body.trim() || null };
-        }
-      }
+      await requireSignedIn(pending);
+      const content = filledTexts();
       const failures: string[] = [];
       for (const target of pending) {
         try {
-          const media: IContent['media'] = await uploadClips(target, PRODUCT, grouped.clips);
+          const media: IContent['media'] = savedMedia?.[target] ?? (await uploadClips(target, PRODUCT, grouped.clips));
+          const body: IPublishRequest = {
+            id,
+            product: PRODUCT,
+            type,
+            texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
+            media,
+            action: currentAction(),
+            gift: sendsGift ? { ...gift } : null,
+            minVersion: minVersion.trim() || null,
+            endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
+            recipients: isTargeted ? (resolved?.found.map((user) => user.userId) ?? []) : null,
+          };
+          let result: IAnnouncement;
           try {
-            await publishAnnouncement(target, {
-              id,
-              product: PRODUCT,
-              type,
-              texts: { ...content, 'zh-Hans': content['zh-Hans'] ?? { title: '', body: null } },
-              media,
-              action: sendsGift || actionKind === 'none' ? null : actionKind === 'page' ? { kind: 'page', page } : { kind: 'web', url: url.trim() },
-              gift: sendsGift ? { ...gift } : null,
-              minVersion: minVersion.trim() || null,
-              endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
-              recipients: isTargeted ? (resolved?.found.map((user) => user.userId) ?? []) : null,
-            });
+            result = await publishAnnouncement(target, body);
           } catch (error) {
             trackUnsure(target, error);
             throw error;
+          }
+          if (!isSameAsSent(result, body)) {
+            throw new Error('这份草稿早就发过，用户看到的是当时的内容，这次改的没有生效。要发新的请重新写一条');
           }
           unsure = unsure.filter((item) => item !== target);
           published = [...published, target];
@@ -270,7 +371,16 @@
       if (failures.length > 0) {
         throw new Error([...published.map((item) => `${serverName(item)}已发`), ...failures].join('；'));
       }
-      onDone();
+      if (initial === null) {
+        onDone();
+        return;
+      }
+      try {
+        await deleteDraft(id);
+        onDone();
+      } catch (error) {
+        onDone(`公告已经发布，但草稿没删掉，请手动删：${errorMessage(error)}`);
+      }
     });
   }
 </script>
@@ -311,10 +421,10 @@
       <span>视频和图片</span>
       <div>
         <div class="inline">
-          <button class="btn" type="button" onclick={() => fileInput?.click()}>{files.length > 0 ? '重新选' : '选文件'}</button>
-          {#if files.length > 0}
-            <span class="muted file-names">{files.map((file) => file.name).join('、')}</span>
-            <button class="btn" type="button" onclick={() => (files = [])}>清除</button>
+          <button class="btn" type="button" onclick={() => fileInput?.click()}>{files.length > 0 || savedMedia !== null ? '重新选' : '选文件'}</button>
+          {#if files.length > 0 || savedMedia !== null}
+            <span class="muted file-names">{files.length > 0 ? files.map((file) => file.name).join('、') : '草稿里的视频已经传好'}</span>
+            <button class="btn" type="button" onclick={clearMedia}>清除</button>
           {/if}
           <input bind:this={fileInput} type="file" multiple accept="video/mp4,image/png,image/jpeg" hidden onchange={chooseFiles} />
         </div>
@@ -387,7 +497,10 @@
   <PreviewPane
     {type}
     {texts}
-    videoOf={(language, appearance) => grouped.clips.find((clip) => clip.language === language && clip.appearance === appearance)?.video}
+    videoOf={(language, appearance) =>
+      savedMedia === null
+        ? grouped.clips.find((clip) => clip.language === language && clip.appearance === appearance)?.video
+        : Object.values(savedMedia)[0]?.[language]?.[appearance]?.videoUrl}
     {primary}
     gift={sendsGift ? giftText(gift) : ''}
   />
@@ -400,11 +513,14 @@
 <div class="btn-row">
   {#if !isConfirming && problem !== null}<span class="muted">{problem}</span>{/if}
   {#if isLocked}
-    <button class="btn" type="button" disabled={isBusy} onclick={onDone}>{published.length > 0 ? '先不管没成功的' : '回列表看看'}</button>
+    <button class="btn" type="button" disabled={isBusy} onclick={() => onDone()}>{published.length > 0 ? '先不管没成功的' : '回列表看看'}</button>
   {:else}
     <button class="btn" type="button" disabled={isBusy} onclick={() => (isConfirming ? (isConfirming = false) : onCancel())}>
       {isConfirming ? '再改改' : '取消'}
     </button>
+    {#if !isConfirming}
+      <button class="btn" type="button" disabled={isBusy} title="指定用户的名单不会存" onclick={() => void saveAsDraft()}>存草稿</button>
+    {/if}
   {/if}
   <button class="btn btn-primary" type="button" disabled={isBusy || problem !== null} onclick={() => (isConfirming ? void publish() : (isConfirming = true))}>
     {isBusy ? '请稍等…' : isLocked ? '重试没成功的' : isConfirming ? '确认发布' : '发布'}
