@@ -71,7 +71,7 @@ export type Route =
 /** 对话详情的路径：/feedback/conversations/<对话 ID> */
 const CONVERSATION_PATH = /^\/feedback\/conversations\/([0-9a-f-]{36})$/i;
 
-/** 一条公告「谁看了」的路径：/announcements/<公告 ID> */
+/** 一条公告详情的路径：/announcements/<公告 ID> */
 const ANNOUNCEMENT_PATH = /^\/announcements\/([0-9a-f-]{36})$/i;
 
 /** agent 运行详情的路径：/agents/runs/<机器 ID>/<运行 ID> */

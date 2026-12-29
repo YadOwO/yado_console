@@ -139,7 +139,7 @@
             {/if}
           </p>
           <div class="btn-row">
-            <a class="btn" href={withServer(`/announcements/${item.id}`, server)}>谁看了</a>
+            <a class="btn" href={withServer(`/announcements/${item.id}`, server)}>详情</a>
             {#if state.tone === 'resolved'}
               <button class="btn danger" type="button" onclick={() => void stop(item)}>停用</button>
             {/if}

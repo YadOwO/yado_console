@@ -570,6 +570,24 @@ textarea:hover {
   justify-content: center;
 }
 
+/* 左边内容、右边弹窗预览（公告），窄了上下排；预览放在 .card 里时排到最前，免得排在长名单后面 */
+.with-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .with-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .with-preview > .card {
+    order: -1;
+  }
+}
+
 /* 表单：一行是「名字 + 控件」（.form-row），最下面是保存、取消（.form-actions） */
 .form {
   display: flex;

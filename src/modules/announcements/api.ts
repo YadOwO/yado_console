@@ -195,6 +195,14 @@ export function stateOf(item: IAnnouncement): { label: string; tone: 'resolved' 
   return { label: '生效中', tone: 'resolved' };
 }
 
+/** 主按钮的文字，和 App 里的一样；没有主按钮时为 null */
+export function primaryLabel(hasGift: boolean, actionKind: Action['kind'] | null): string | null {
+  if (hasGift) {
+    return '领取';
+  }
+  return actionKind === null ? null : { page: '去看看', web: '查看详情' }[actionKind];
+}
+
 /** 礼物的一句话，如「60 点 + 7 天会员」 */
 export function giftText(gift: IGift): string {
   return [gift.points > 0 ? `${gift.points} 点` : '', gift.membershipDays > 0 ? `${gift.membershipDays} 天会员` : '']

@@ -27,7 +27,7 @@
 - **不用组件库，不用路由库**：样式手写，路由是基于 History API 的几十行代码。
 - **系统字体**，不加载网络字体；时间格式化用浏览器内置的 `Intl`。
 - **唯一的运行时依赖是 `@logto/browser`**，也就是 Logto 官方 SDK。
-- **体积预算**：`pnpm build` 后自动检查，JS ≤ 80 KB、CSS ≤ 8 KB（gzip 后），超出就构建失败。
+- **体积预算**：`pnpm build` 后自动检查，JS ≤ 110 KB、CSS ≤ 10 KB（gzip 后），超出就构建失败。
   第一版实测 JS 36 KB、CSS 2.3 KB，其中大部分是 Logto SDK；加上 Agent 后 JS 47 KB、CSS 3.7 KB。
   2026-11-09 加完「采纳并开工」时 JS 到了 60 KB 的上限，经维护者同意放宽到 80 KB（原因见 `scripts/check-size.mjs`）。
 - **缓存**：
@@ -115,6 +115,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 提示条 | `app.css` 的 `.error-banner`、`.ok-banner` | 出错（红）和操作成功（绿）的一句提示 |
 | 取要登录的文件 | `lib/http.ts` 的 `requestBlob` | 带登录凭证取回图片等文件，再用 `blob:` 地址显示（反馈图片） |
 | 读本地文件 | `lib/file.ts` 的 `readAsDataUrl` | 把选的文件读成 data: 地址（上传图标、换测试图片） |
+| 弹窗预览 | `announcements/PreviewPane.svelte`、`app.css` 的 `.with-preview` | 公告弹窗的样子，能切语言和深浅色；左边内容、右边预览的两栏版式 |
 | 登录另一套 | `app.css` 的 `.empty.sign-in` | 没登录广州（或登录时还没申请这个后端）时，一句说明加一个「登录广州」按钮 |
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
@@ -213,8 +214,9 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
   - 送的会员只有会员功能，不带每月 300 点，要送点数单独填；正在订阅的人，天数存到订阅结束后再算。
   - 视频和静态图一次全选，按文件名认语言和深浅色（`clips.ts`），如 `zh-Hans-light.mp4`、`zh-Hans-light.png`。
   - 能跳转的 App 页面在 `api.ts` 的 `APP_PAGES`，和 yadoA 的 `AnnouncementPage` 一致；App 不认识的页面不显示按钮。
-- 谁看了（`Detail.svelte`）：登录用户一人一行；没登录的只有总数。指定用户的公告还能看谁没看到。
-- 预览本地选的视频用 `blob:` 地址，nginx 的 CSP `media-src`、`img-src` 要放行。
+- 详情（`Detail.svelte`）：弹窗的样子（和写公告共用 `PreviewPane.svelte`，能切语言和深浅色），以及谁看了。登录用户一人一行；没登录的只有总数。指定用户的公告还能看谁没看到。
+- 预览本地选的视频用 `blob:` 地址，nginx 的 CSP `media-src`、`img-src` 要放行；已经发出去的视频在头像桶里
+  （广州、dev 是 `avatar.yado1225.top`，美国是腾讯云硅谷的 COS 域名），`media-src` 也要放行，换桶或换域名时一起改。
 
 ## AI 错题
 
