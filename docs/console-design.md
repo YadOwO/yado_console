@@ -207,6 +207,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 用户打开芽豆账本时弹出来的公告，数据在各台 yado_hub（`/v1/admin/announcements/*`），美国、广州分开看。
 
 - 列表（`announcements/List.svelte`）：给谁看、什么版本起、状态、多少人看到和点了；点「停用」先弹窗确认，停用后不能恢复。
+  用户在对话里让 agent 代发的（yado_hub `tools/announce`）标「Agent 发的」。
 - 写公告（`Composer.svelte`）：左边填、右边预览（`Preview.svelte`，版式照 App 的弹层），发布前写明发到哪、给谁看。
   - 通知、祝福、礼物自动填 14 天后结束，可以改；新功能不填。
   - 选两台时用同一个公告 ID 先后发；有一台没成功时内容锁住，只重试没成功的那台。断网或服务器出错（5xx）、不知道发没发出去时内容也锁住，只能原样重试。
