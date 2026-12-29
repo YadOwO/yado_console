@@ -86,6 +86,29 @@ export interface IAnnouncement extends IContent {
   };
 }
 
+/** 草稿的内容：允许没写完；不存点名发送的名单 */
+export interface IDraftContent {
+  product: ProductCode;
+  type: AnnouncementType;
+  /** 打算发到哪几台 */
+  targets: ServerId[];
+  texts: Partial<Record<Language, IText>>;
+  /** 已经传好的视频和图片，每台服务器各有一份地址 */
+  media: Partial<Record<ServerId, NonNullable<IContent['media']>>> | null;
+  action: Action | null;
+  gift: IGift | null;
+  minVersion: string | null;
+  endsAt: string | null;
+}
+
+/** 一份草稿；ID 就是发布后的公告 ID */
+export interface IDraft extends IDraftContent {
+  id: string;
+  /** 是不是 agent 写的 */
+  isByAgent: boolean;
+  updatedAt: string;
+}
+
 /** 一个用户看这条公告的情况 */
 export interface IReceipt {
   seq: number;
@@ -148,6 +171,24 @@ export function fetchAnnouncements(
 /** 发布；同一 ID 重发返回原来那条 */
 export function publishAnnouncement(server: ServerId, body: IPublishRequest): Promise<IAnnouncement> {
   return request(HUBS[server], PATH, { method: 'POST', body });
+}
+
+/** 草稿只存在美国 hub：进管理端一定登录了美国，不用管现在看的是哪台（dev 只有一台，代号也是 us） */
+const DRAFT_HUB = HUBS.us;
+
+/** 取全部草稿，最近改的在前 */
+export async function fetchDrafts(product: ProductCode): Promise<IDraft[]> {
+  return (await request<{ items: IDraft[] }>(DRAFT_HUB, `${PATH}/drafts`, { query: { product } })).items;
+}
+
+/** 存草稿：没有就新建，有就整份换掉 */
+export function saveDraft(id: string, content: IDraftContent): Promise<IDraft> {
+  return request(DRAFT_HUB, `${PATH}/drafts/${id}`, { method: 'POST', body: content });
+}
+
+/** 删草稿，可重复调用 */
+export function deleteDraft(id: string): Promise<void> {
+  return request(DRAFT_HUB, `${PATH}/drafts/${id}/delete`, { method: 'POST' });
 }
 
 /** 停用，不能恢复 */

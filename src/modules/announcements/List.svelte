@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
    * 公告列表：美国、广州分开看，每条写着给谁看、什么状态、多少人看了点了；可以发新的、停用旧的。
+   * 最上面是还没发的草稿（自己存的、agent 写的），不分服务器，点开接着写。
    */
   import { untrack } from 'svelte';
 
@@ -10,7 +11,17 @@
   import { errorMessage, isUnauthorized } from '../../lib/http';
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
-  import { fetchAnnouncements, giftText, stateOf, stopAnnouncement, TYPE_LABELS, type IAnnouncement } from './api';
+  import {
+    deleteDraft,
+    fetchAnnouncements,
+    fetchDrafts,
+    giftText,
+    stateOf,
+    stopAnnouncement,
+    TYPE_LABELS,
+    type IAnnouncement,
+    type IDraft,
+  } from './api';
   import Composer from './Composer.svelte';
 
   const server = $derived(parseServer(queryParam('server')));
@@ -19,6 +30,11 @@
   let nextBefore = $state<number | null>(null);
   let isLoading = $state(true);
   let isComposing = $state(false);
+  let drafts = $state<IDraft[]>([]);
+  /** 正在接着写的草稿；写新的时为 null */
+  let openedDraft = $state<IDraft | null>(null);
+  /** 草稿这一块的问题，和下面列表的分开，免得互相盖掉 */
+  let draftError = $state<string | null>(null);
   let needsSignIn = $state(false);
   let errorText = $state<string | null>(null);
   let loadVersion = 0;
@@ -58,6 +74,36 @@
     }
   }
 
+  /** 取草稿 */
+  async function loadDrafts(): Promise<void> {
+    try {
+      drafts = await fetchDrafts('yadoa');
+    } catch (error) {
+      draftError = `草稿没取到：${errorMessage(error)}`;
+    }
+  }
+
+  /** 打开「写公告」；draft 为 null 时写新的 */
+  function compose(draft: IDraft | null): void {
+    openedDraft = draft;
+    draftError = null;
+    isComposing = true;
+  }
+
+  /** 删一份草稿，删之前弹窗确认一次 */
+  async function removeDraft(draft: IDraft): Promise<void> {
+    if (!window.confirm(`删掉草稿「${draft.texts['zh-Hans']?.title || '没写标题'}」？不能恢复。`)) {
+      return;
+    }
+    draftError = null;
+    try {
+      await deleteDraft(draft.id);
+      drafts = drafts.filter((item) => item.id !== draft.id);
+    } catch (error) {
+      draftError = errorMessage(error);
+    }
+  }
+
   /** 停用一条，停之前弹窗确认一次 */
   async function stop(item: IAnnouncement): Promise<void> {
     const giftNote = item.gift === null ? '' : '没领的礼物也不能再领，';
@@ -79,6 +125,10 @@
     void server;
     untrack(() => void load(false));
   });
+
+  $effect(() => {
+    untrack(() => void loadDrafts());
+  });
 </script>
 
 <section class="page">
@@ -90,7 +140,7 @@
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => navigate(withServer('/announcements', id), { replace: true })} />
       {#if !isComposing && !needsSignIn}
-        <button class="btn btn-primary" type="button" onclick={() => (isComposing = true)}>写公告</button>
+        <button class="btn btn-primary" type="button" onclick={() => compose(null)}>写公告</button>
       {/if}
     </div>
   </header>
@@ -98,12 +148,35 @@
   {#if isComposing}
     <Composer
       {server}
+      draft={openedDraft}
       onCancel={() => (isComposing = false)}
-      onDone={() => {
+      onDone={(warning) => {
         isComposing = false;
+        draftError = warning ?? null;
         void load(false);
+        void loadDrafts();
       }}
     />
+  {/if}
+  {#if draftError !== null}<p class="error-banner">{draftError}</p>{/if}
+  {#if !isComposing && drafts.length > 0}
+    <ul class="list" aria-label="草稿">
+      {#each drafts as draft (draft.id)}
+        <li class="form">
+          <div class="inline">
+            <span class="status status-pending">草稿</span>
+            <span class="tag">{TYPE_LABELS[draft.type]}</span>
+            <strong>{draft.texts['zh-Hans']?.title || '没写标题'}</strong>
+            {#if draft.gift !== null}<span class="pill">{giftText(draft.gift)}</span>{/if}
+          </div>
+          <p class="muted">{draft.isByAgent ? 'Agent 写的' : '自己存的'} · {formatTime(draft.updatedAt)}改</p>
+          <div class="btn-row">
+            <button class="btn danger" type="button" onclick={() => void removeDraft(draft)}>删除</button>
+            <button class="btn btn-primary" type="button" onclick={() => compose(draft)}>接着写</button>
+          </div>
+        </li>
+      {/each}
+    </ul>
   {/if}
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
