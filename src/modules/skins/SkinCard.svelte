@@ -59,8 +59,9 @@
     }
   }
 
-  /** 换一个皮肤：先填上它一般收在哪天，换回原来那个时恢复原来的日期 */
+  /** 换一个皮肤：先填上它一般收在哪天，换回原来那个时恢复原来的日期；点的就是现在选中的则不动，免得冲掉刚改的日期 */
   function pick(next: string | null): void {
+    if (next === skin) return;
     skin = next;
     lastDay = next !== null && next === saved?.skin ? (saved.lastDay ?? '') : suggestedLastDay(next);
     isSaved = false;
@@ -115,7 +116,7 @@
   {:else}
     <p class="muted">加载中…</p>
   {/if}
-  {#if isSaved}<p class="ok-banner">已保存，用户下次打开 App 就能看到</p>{/if}
+  {#if isSaved && !isChanged}<p class="ok-banner">已保存，用户下次打开 App 就能看到</p>{/if}
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 </section>
 
