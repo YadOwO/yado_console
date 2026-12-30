@@ -228,6 +228,14 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 - 预览本地选的视频用 `blob:` 地址，nginx 的 CSP `media-src`、`img-src` 要放行；已经发出去的视频在头像桶里
   （广州、dev 是 `avatar.yado1225.top`，美国是腾讯云硅谷的 COS 域名），`media-src` 也要放行，换桶或换域名时一起改。
 
+## 皮肤
+
+芽豆账本的节日装饰（`modules/skins/`，`/skins`）：选哪个就显示哪个，选「不显示」就什么都没有。数据在各台 yado_hub（`/v1/admin/skins/yadoa`）。
+
+- 两套服务器各一张卡片，分开设、各查各的，美国和大陆可以不一样。
+- 「显示到」可以不填；选中皮肤时先填上它一般收在哪天，可以改。这一天按用户手机当地日期算，过完自动收起，没联网的手机也会收。
+- 皮肤画在 App 里，这里只能选已经画好的。加新皮肤：yadoA 的 `AppSkin`、yado_hub 的 `SKIN_IDS`、这里 `api.ts` 的 `SKINS` 三处一起加。App 1.9 起才听这里的。
+
 ## AI 错题
 
 看 AI 常在哪里记错，照着改提示词。数据在 yado_ai，管理端直接调 `/v1/admin/yadoa/ai-improve/*`，美国、广州各一份，默认看广州，`?server=us` 看美国。

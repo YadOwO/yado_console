@@ -63,6 +63,7 @@ export type Route =
   | { name: 'memberships' }
   | { name: 'announcements' }
   | { name: 'announcement'; id: string }
+  | { name: 'skins' }
   | { name: 'aiModel' }
   | { name: 'aiImprove' }
   | { name: 'screenshotRules' }
@@ -114,6 +115,9 @@ export function matchRoute(path: string): Route {
   const announcementId = ANNOUNCEMENT_PATH.exec(path)?.[1];
   if (announcementId !== undefined) {
     return { name: 'announcement', id: announcementId.toLowerCase() };
+  }
+  if (path === '/skins') {
+    return { name: 'skins' };
   }
   if (path === '/ai-model') {
     return { name: 'aiModel' };
