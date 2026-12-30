@@ -43,6 +43,7 @@
   import TicketList from './modules/feedback/TicketList.svelte';
   import Memberships from './modules/memberships/Memberships.svelte';
   import ScreenshotRules from './modules/screenshot/ScreenshotRules.svelte';
+  import Skins from './modules/skins/Skins.svelte';
   import IconLibrary from './modules/subscription-icons/IconLibrary.svelte';
 
   /** 启动阶段：确认登录与管理员身份后才进入 ready */
@@ -170,6 +171,9 @@
 {#snippet announcementIcon()}
   <path d="M4.5 10v4h3l8 4.5v-13l-8 4.5zM18.5 9.5a4 4 0 0 1 0 5" stroke-linejoin="round" stroke-linecap="round" />
 {/snippet}
+{#snippet skinIcon()}
+  <path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z" stroke-linejoin="round" />
+{/snippet}
 {#snippet subscriptionIcon()}
   <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
   <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
@@ -203,6 +207,7 @@
           {@render navItem('/feedback', '意见反馈', route.name === 'tickets' || route.name === 'conversation', feedbackIcon, pendingCount, '条待处理')}
           {@render navItem('/memberships', '会员', route.name === 'memberships', membershipIcon)}
           {@render navItem('/announcements', '公告', route.name === 'announcements' || route.name === 'announcement', announcementIcon)}
+          {@render navItem('/skins', '皮肤', route.name === 'skins', skinIcon)}
           {@render navItem('/subscription-icons', '订阅图标', route.name === 'subscriptionIcons', subscriptionIcon, iconIssueCount, '个要处理')}
           {@render navItem('/ai-model', 'AI 模型', route.name === 'aiModel', aiModelIcon)}
           {@render navItem('/ai-improve', 'AI 错题', route.name === 'aiImprove', aiImproveIcon)}
@@ -250,6 +255,8 @@
         {#key route.id}
           <AnnouncementDetail id={route.id} />
         {/key}
+      {:else if route.name === 'skins'}
+        <Skins />
       {:else if route.name === 'aiModel'}
         <TierSettings />
       {:else if route.name === 'aiImprove'}
