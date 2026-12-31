@@ -33,6 +33,7 @@
   import AgentIdeas from './modules/agents/Ideas.svelte';
   import AgentInbox from './modules/agents/Inbox.svelte';
   import AgentLessons from './modules/agents/Lessons.svelte';
+  import AccountInstitutions from './modules/account-institutions/AccountInstitutions.svelte';
   import AgentOverview from './modules/agents/Overview.svelte';
   import AgentRunDetail from './modules/agents/RunDetail.svelte';
   import AgentRunList from './modules/agents/RunList.svelte';
@@ -84,7 +85,8 @@
     route.name === 'subscriptionIcons' ||
       route.name === 'skins' ||
       route.name === 'screenshotRules' ||
-      route.name === 'cancelGuides',
+      route.name === 'cancelGuides' ||
+      route.name === 'accountInstitutions',
   );
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */
@@ -264,6 +266,8 @@
         <ScreenshotRules />
       {:else if route.name === 'cancelGuides'}
         <CancelGuides />
+      {:else if route.name === 'accountInstitutions'}
+        <AccountInstitutions />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}

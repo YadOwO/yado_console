@@ -1,6 +1,6 @@
 <script module lang="ts">
   /** 「App 内容」顶部的标签 */
-  export type AppContentTab = 'subscriptionIcons' | 'skins' | 'screenshotRules' | 'cancelGuides';
+  export type AppContentTab = 'subscriptionIcons' | 'skins' | 'screenshotRules' | 'cancelGuides' | 'accountInstitutions';
 </script>
 
 <script lang="ts">
@@ -35,6 +35,7 @@
     { href: '/skins', label: '皮肤', isActive: active === 'skins' },
     { href: '/screenshot-rules', label: '截图识别', isActive: active === 'screenshotRules' },
     { href: '/cancel-guides', label: '怎么退订', isActive: active === 'cancelGuides' },
+    { href: '/account-institutions', label: '银行和钱包', isActive: active === 'accountInstitutions' },
   ]);
 </script>
 
