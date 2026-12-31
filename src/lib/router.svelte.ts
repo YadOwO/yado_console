@@ -67,6 +67,7 @@ export type Route =
   | { name: 'aiModel' }
   | { name: 'aiImprove' }
   | { name: 'screenshotRules' }
+  | { name: 'cancelGuides' }
   | { name: 'callback' }
   | { name: 'notFound' };
 
@@ -127,6 +128,9 @@ export function matchRoute(path: string): Route {
   }
   if (path === '/screenshot-rules') {
     return { name: 'screenshotRules' };
+  }
+  if (path === '/cancel-guides') {
+    return { name: 'cancelGuides' };
   }
   const agentPage = AGENT_PAGES[path];
   if (agentPage !== undefined) {
