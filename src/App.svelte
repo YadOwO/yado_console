@@ -3,7 +3,7 @@
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
    * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面，
-   * App 从后端拿的内容（订阅图标、皮肤、截图识别）归在「App 内容」一项里，加一类只多一个标签。
+   * App 从后端拿的内容（订阅图标、皮肤、截图识别、怎么退订）归在「App 内容」一项里，加一类只多一个标签。
    * 登录和管理员校验只看美国；意见反馈、会员、公告、订阅图标、AI 模型、AI 错题、截图识别页默认看广州、可以切到美国，侧栏的待处理数是两套加起来的。
    * 本机版（由 agentd 提供）不登录，侧栏只有 Agent，也没有账号栏。
    */
@@ -40,6 +40,7 @@
   import TierSettings from './modules/ai-model/TierSettings.svelte';
   import AnnouncementDetail from './modules/announcements/Detail.svelte';
   import Announcements from './modules/announcements/List.svelte';
+  import CancelGuides from './modules/cancel-guides/CancelGuides.svelte';
   import Conversation from './modules/feedback/Conversation.svelte';
   import TicketList from './modules/feedback/TicketList.svelte';
   import Memberships from './modules/memberships/Memberships.svelte';
@@ -80,7 +81,10 @@
   const agentInboxCount = $derived(adminStatus.value?.agentInboxCount ?? 0);
   /** 「App 内容」下面的几页，见 app-content/AppContentPage.svelte */
   const isAppContentPage = $derived(
-    route.name === 'subscriptionIcons' || route.name === 'skins' || route.name === 'screenshotRules',
+    route.name === 'subscriptionIcons' ||
+      route.name === 'skins' ||
+      route.name === 'screenshotRules' ||
+      route.name === 'cancelGuides',
   );
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */
@@ -258,6 +262,8 @@
         <ImproveCases />
       {:else if route.name === 'screenshotRules'}
         <ScreenshotRules />
+      {:else if route.name === 'cancelGuides'}
+        <CancelGuides />
       {:else if route.name === 'agents'}
         <AgentOverview />
       {:else if route.name === 'agentInbox'}
