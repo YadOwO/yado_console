@@ -4,7 +4,7 @@
    *
    * 订阅数据来自 yado_ai（GET /v1/admin/memberships），用户身份（昵称、用户名、邮箱、最近登录）
    * 经同一台服务器的 yado_hub（POST /v1/admin/users/lookup）补充；若 hub 暂不可用，页面仍正常显示 userId。
-   * 筛选条件放在地址栏（?server=&status=&period=&billing=&env=），刷新不丢；默认只看当前有效。
+   * 筛选条件和页码放在地址栏（?server=&status=&period=&billing=&env=&page=），刷新不丢；默认只看当前有效。
    */
   import { onDestroy, untrack } from 'svelte';
 
@@ -32,8 +32,8 @@
   /** 页面地址 */
   const PAGE_PATH = '/memberships';
 
-  /** 每页加载条数 */
-  const PAGE_LIMIT = 200;
+  /** 每页条数 */
+  const PAGE_SIZE = 50;
 
   type StatusFilter = IMembershipQuery['status'];
   type PeriodFilter = IMembershipQuery['period'];
@@ -79,26 +79,30 @@
   const period = $derived(parsePeriod(queryParam('period')));
   const billingKind = $derived(parseBilling(queryParam('billing')));
   const environment = $derived(parseEnv(queryParam('env')));
+  const page = $derived(parsePage(queryParam('page')));
 
   const timeZoneLabel = localTimeZoneLabel();
 
   let summary = $state<IMembershipSummary | null>(null);
   let items = $state<IMembershipItem[]>([]);
   let total = $state(0);
-  let hasMore = $state(false);
+  const pageCount = $derived(Math.max(1, Math.ceil(total / PAGE_SIZE)));
   let users = $state<Record<string, IAdminUserProfile>>({});
   /** 资料查询已实际返回的用户 ID；只有这些用户查不到资料时才标为「Logto 无资料或已注销」 */
   let lookedUpIds = $state<Record<string, true>>({});
   /** 查 Logto 资料失败时的轻提示，不影响展示会员列表 */
   let userLookupNotice = $state<string | null>(null);
   let isLoading = $state(true);
-  let isLoadingMore = $state(false);
   let errorText = $state<string | null>(null);
   let needsSignIn = $state(false);
   /** 刚刚复制成功的文本键（用于按钮短暂显示「已复制」） */
   let copiedKey = $state<string | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | null = null;
   let loadVersion = 0;
+  /** 上次加载用的筛选条件；没变就只是翻页，统计和已查到的用户资料留着 */
+  let loadedFilterKey: string | null = null;
+  /** 筛选栏，翻页后滚回这里，从新一页的第一条看起 */
+  let filterBar = $state<HTMLElement | null>(null);
 
   function parseStatus(value: string | null): StatusFilter {
     return value === 'all' || value === 'expired' || value === 'revoked' ? value : 'active';
@@ -116,18 +120,24 @@
     return value === 'Production' || value === 'Sandbox' ? value : 'all';
   }
 
+  /** 页码从 1 开始，写错的按第 1 页 */
+  function parsePage(value: string | null): number {
+    return value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) : 1;
+  }
+
   function currentFilter(): IFilter {
     return { server, status, period, billingKind, environment };
   }
 
-  /** 把筛选条件写回地址栏，默认值省略 */
-  function setFilter(next: IFilter): void {
+  /** 把筛选条件和页码写回地址栏，默认值省略；换筛选条件时不传页码，回到第 1 页 */
+  function setFilter(next: IFilter, nextPage: number = 1): void {
     const params = new URLSearchParams();
     if (next.server !== DEFAULT_SERVER) params.set('server', next.server);
     if (next.status !== 'active') params.set('status', next.status);
     if (next.period !== 'all') params.set('period', next.period);
     if (next.billingKind !== 'all') params.set('billing', next.billingKind);
     if (next.environment !== 'all') params.set('env', next.environment);
+    if (nextPage > 1) params.set('page', String(nextPage));
     const search = params.toString();
     navigate(search === '' ? PAGE_PATH : `${PAGE_PATH}?${search}`, { replace: true });
   }
@@ -158,22 +168,34 @@
     }
   }
 
-  /** 从第一页加载 */
-  async function reload(): Promise<void> {
+  /** 翻到某一页，并滚回列表开头 */
+  function goToPage(nextPage: number): void {
+    setFilter(currentFilter(), nextPage);
+    filterBar?.scrollIntoView({ block: 'start' });
+  }
+
+  /**
+   * 加载当前页。
+   *
+   * @param isPageChange 只是翻页：统计、总数和已查到的用户资料留着，只换列表
+   */
+  async function load(isPageChange: boolean): Promise<void> {
     const version = ++loadVersion;
     isLoading = true;
-    isLoadingMore = false;
     needsSignIn = false;
     errorText = null;
     userLookupNotice = null;
-    lookedUpIds = {};
-    users = {};
     items = [];
-    summary = null;
-    total = 0;
-    hasMore = false;
+    if (!isPageChange) {
+      lookedUpIds = {};
+      users = {};
+      summary = null;
+      total = 0;
+    }
 
     const target = server;
+    const filter = currentFilter();
+    const targetPage = page;
     try {
       if (target !== 'us' && !(await isAuthenticated(target))) {
         if (version === loadVersion) {
@@ -182,26 +204,26 @@
         return;
       }
       const data = await fetchMemberships(target, {
-        status,
-        period,
-        billingKind,
-        environment,
-        limit: PAGE_LIMIT,
-        offset: 0,
+        status: filter.status,
+        period: filter.period,
+        billingKind: filter.billingKind,
+        environment: filter.environment,
+        limit: PAGE_SIZE,
+        offset: (targetPage - 1) * PAGE_SIZE,
       });
       if (version !== loadVersion) {
         return;
       }
       summary = data.summary;
-      items = data.items;
       total = data.total;
-      hasMore = data.hasMore;
-      isLoading = false;
-      void loadUserProfiles(
-        target,
-        data.items.map((item) => item.userId),
-        version,
-      );
+      if (targetPage > pageCount) {
+        // 记录变少了，或地址栏里的页码太大：改看最后一页
+        setFilter(filter, pageCount);
+        return;
+      }
+      items = data.items;
+      const missingIds = data.items.map((item) => item.userId).filter((id) => lookedUpIds[id] !== true);
+      void loadUserProfiles(target, missingIds, version);
     } catch (error) {
       if (version === loadVersion) {
         needsSignIn = isUnauthorized(error);
@@ -210,46 +232,6 @@
     } finally {
       if (version === loadVersion) {
         isLoading = false;
-      }
-    }
-  }
-
-  /** 加载下一页 */
-  async function loadMore(): Promise<void> {
-    if (!hasMore || isLoadingMore) {
-      return;
-    }
-    const version = loadVersion;
-    const target = server;
-    isLoadingMore = true;
-    try {
-      const data = await fetchMemberships(target, {
-        status,
-        period,
-        billingKind,
-        environment,
-        limit: PAGE_LIMIT,
-        offset: items.length,
-      });
-      if (version !== loadVersion) {
-        return;
-      }
-      const known = new Set(items.map((item) => item.originalTransactionId));
-      const appended = data.items.filter((item) => !known.has(item.originalTransactionId));
-      errorText = null;
-      items = [...items, ...appended];
-      summary = data.summary;
-      total = data.total;
-      hasMore = data.hasMore;
-      const missingIds = appended.map((item) => item.userId).filter((id) => !(id in users));
-      void loadUserProfiles(target, missingIds, version);
-    } catch (error) {
-      if (version === loadVersion) {
-        errorText = describeAiError(error, target);
-      }
-    } finally {
-      if (version === loadVersion) {
-        isLoadingMore = false;
       }
     }
   }
@@ -290,12 +272,11 @@
   }
 
   $effect(() => {
-    void server;
-    void status;
-    void period;
-    void billingKind;
-    void environment;
-    untrack(() => void reload());
+    void page;
+    const filterKey = JSON.stringify(currentFilter());
+    const isPageChange = filterKey === loadedFilterKey;
+    loadedFilterKey = filterKey;
+    untrack(() => void load(isPageChange));
   });
 
   onDestroy(() => {
@@ -315,7 +296,7 @@
     </div>
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => setFilter({ ...currentFilter(), server: id })} />
-      <button class="btn" type="button" onclick={() => void reload()} disabled={isLoading}>刷新</button>
+      <button class="btn" type="button" onclick={() => void load(false)} disabled={isLoading}>刷新</button>
     </div>
   </header>
 
@@ -368,7 +349,7 @@
       </div>
     {/if}
 
-    <div class="filters">
+    <div class="filters" bind:this={filterBar}>
       <div class="segmented" role="group" aria-label="订阅状态">
         {#each STATUS_OPTIONS as option (option.value)}
           <button
@@ -391,24 +372,28 @@
           </button>
         {/each}
       </div>
-      <select
-        aria-label="付费来源"
-        value={billingKind}
-        onchange={(event) => setFilter({ ...currentFilter(), billingKind: parseBilling(event.currentTarget.value) })}
-      >
+      <div class="segmented" role="group" aria-label="付费来源">
         {#each BILLING_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
+          <button
+            type="button"
+            aria-pressed={billingKind === option.value}
+            onclick={() => setFilter({ ...currentFilter(), billingKind: option.value })}
+          >
+            {option.label}
+          </button>
         {/each}
-      </select>
-      <select
-        aria-label="交易环境"
-        value={environment}
-        onchange={(event) => setFilter({ ...currentFilter(), environment: parseEnv(event.currentTarget.value) })}
-      >
+      </div>
+      <div class="segmented" role="group" aria-label="交易环境">
         {#each ENV_OPTIONS as option (option.value)}
-          <option value={option.value}>{option.label}</option>
+          <button
+            type="button"
+            aria-pressed={environment === option.value}
+            onclick={() => setFilter({ ...currentFilter(), environment: option.value })}
+          >
+            {option.label}
+          </button>
         {/each}
-      </select>
+      </div>
       {#if !isLoading && errorText === null}
         <span class="pill">共 {total} 条</span>
       {/if}
@@ -420,9 +405,7 @@
 
     {#if isLoading}
       <p class="empty">加载中…</p>
-    {:else if items.length === 0 && errorText === null}
-      <p class="empty">当前筛选条件下没有会员记录</p>
-    {:else}
+    {:else if items.length > 0}
       <ul class="list">
         {#each items as item (item.originalTransactionId)}
           {@const profile = users[item.userId]}
@@ -512,14 +495,20 @@
           </li>
         {/each}
       </ul>
+    {:else if errorText === null}
+      <p class="empty">当前筛选条件下没有会员记录</p>
+    {/if}
 
-      {#if hasMore}
-        <div class="more">
-          <button class="btn" type="button" onclick={() => void loadMore()} disabled={isLoadingMore}>
-            {isLoadingMore ? '加载中…' : '加载更多'}
-          </button>
-        </div>
-      {/if}
+    {#if total > PAGE_SIZE}
+      <nav class="more pager" aria-label="翻页">
+        <button class="btn" type="button" onclick={() => goToPage(page - 1)} disabled={isLoading || page <= 1}>
+          上一页
+        </button>
+        <span class="pill">第 {page} / {pageCount} 页</span>
+        <button class="btn" type="button" onclick={() => goToPage(page + 1)} disabled={isLoading || page >= pageCount}>
+          下一页
+        </button>
+      </nav>
     {/if}
   {/if}
 </section>
@@ -559,6 +548,11 @@
 
   .lookup-note {
     font-size: 12px;
+  }
+
+  .pager {
+    align-items: center;
+    gap: 12px;
   }
 
   .member-row {
