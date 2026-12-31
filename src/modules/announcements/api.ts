@@ -156,6 +156,7 @@ export const APP_PAGES: readonly { id: string; name: string }[] = [
   { id: 'membership', name: '会员（1.8 起）' },
   { id: 'aiPoints', name: 'AI 点数（1.8 起）' },
   { id: 'checkIn', name: '签到（1.8 起）' },
+  { id: 'smallLedgers', name: '多账本（1.10 起）' },
 ];
 
 /** 接口路径 */
