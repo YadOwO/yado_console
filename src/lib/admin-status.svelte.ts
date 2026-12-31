@@ -22,6 +22,11 @@ export const adminStatus = $state<{ value: IAdminStatus | null; cnPendingTicketC
 /** 每套服务器订阅图标要处理的个数；没登录、查不到时没有这一项 */
 export const iconIssues = $state<Partial<Record<ServerId, number>>>({});
 
+/** 订阅图标要处理的一共几个：「图标不对」加「没找到」，各套服务器加起来 */
+export function iconIssueCount(): number {
+  return Object.values(iconIssues).reduce((sum, count) => sum + count, 0);
+}
+
 /** 重新查各套服务器订阅图标要处理的个数；没登录的不查，失败的去掉，不抛错 */
 async function refreshIconIssues(): Promise<void> {
   // 本机版只有 Agent，没有订阅图标页

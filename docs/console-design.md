@@ -100,7 +100,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 | 东西 | 在哪 | 用处 |
 | --- | --- | --- |
 | 通用版式 | `src/app.css` 后半段 | 页面外壳（`.page`）、卡片（`.card`）、列表（`.list`）、左侧色条（`.bar` + `.tone-*`）、条数（`.pill`）、角标（`.badge`）、按钮排（`.btn-row`）、表单行（`.form-row`）等 |
-| 页面外壳 | `agents/AgentPage.svelte` | Agent 五个标签页的标题、说明、右上角控件和标签栏 |
+| 带标签的页面外壳 | `lib/TabPage.svelte` | 标题、说明、右上角控件和标签栏；`agents/AgentPage.svelte`（Agent 五个标签）和 `app-content/AppContentPage.svelte`（App 内容）在它上面填各自的标签 |
 | 规则列表 | `agents/RuleList.svelte` | 经验和产品偏好：按组列出，作废 / 恢复 |
 | 备注面板 | `agents/NotePanel.svelte` | 待办和想法处理前写备注：说明、备注框、取消与确定 |
 | 长说明收起 | `agents/FoldedDetail.svelte` | 待办和「自动点掉的」里的说明：灰底纯文本，超过 6 行或 400 字默认收起，点「展开全文」看全部 |
@@ -121,6 +121,15 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 全局的类名会漏进所有页面：页面里自己起的类名不要和 `app.css` 里的重名，除非就是要在它上面加几条。
 
+## App 内容
+
+App 从后端拿、可以在管理端改的内容，侧栏只占一项，进去一类一个标签（`app-content/AppContentPage.svelte`）：
+订阅图标 `/subscription-icons`、皮肤 `/skins`、截图识别 `/screenshot-rules`，各自的说明见下面几节。
+
+- 订阅图标排第一：只有它有要处理的，侧栏「App 内容」的角标就是它的，点进来直接看到。
+- 公告、会员、AI 模型、AI 错题是日常运营用的，不放进来；汇率自动更新，没有页面。
+- 新增一类：在 `AppContentPage.svelte` 加标签，在 `router.svelte.ts` 加路径，在 `App.svelte` 加页面。
+
 ## 第三个功能：订阅图标
 
 芽豆账本按订阅名找服务图标，找到的记进 yado_ai 的图标库给所有人用（美国、广州各一个库）。这一页看图标库，数据在 yado_ai，
@@ -139,7 +148,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
   指定了图标后名字变成人工指定的叫法、从「没找到」消失，用户的 App 1 天内重查没找到的名字时就有图标。60 天没人再查的名字 yado_ai 会删掉。
   「没找到」顶上有「自动派 agent」开关（`GET/PUT /auto-task`，每台服务器各一个，写着今天派了几条 / 每天上限、最近谁什么时候切的）：
   开着时 App 第一次没找到的名字由 yado_ai 自动派 agent（每天最多 20 条），任务前面写「自动派」，候选仍要人挑；打开前已有的名字不补派。
-- 侧栏「订阅图标」的角标 = 「图标不对」+「没找到」的个数，美国和广州加起来（广州没登录时只算美国），每分钟和回到页面时刷新，
+- 「订阅图标」标签和侧栏「App 内容」的角标 = 「图标不对」+「没找到」的个数，美国和广州加起来（广州没登录时只算美国），每分钟和回到页面时刷新，
   在这一页上处理后跟着页面上的数字变。
 - 管理员「确认」「其实没错」或给服务指定图标后，yado_ai 记下看过的时刻；之前对同一个图标点过「图标不对」的用户，
   App 下次查到时恢复显示（App 新版本起）。
