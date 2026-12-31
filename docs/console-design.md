@@ -99,7 +99,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 
 | 东西 | 在哪 | 用处 |
 | --- | --- | --- |
-| 通用版式 | `src/app.css` 后半段 | 页面外壳（`.page`）、卡片（`.card`）、列表（`.list`）、左侧色条（`.bar` + `.tone-*`）、条数（`.pill`）、角标（`.badge`）、按钮排（`.btn-row`）、表单行（`.form-row`）等 |
+| 通用版式 | `src/app.css` 后半段 | 页面外壳（`.page`）、卡片（`.card`）、列表（`.list`）、左侧色条（`.bar` + `.tone-*`）、条数（`.pill`）、角标（`.badge`）、按钮排（`.btn-row`）、表单行（`.form-row`）、选项多时能横向滚动的分段选择（`.segmented.scrolls`）等 |
 | 带标签的页面外壳 | `lib/TabPage.svelte` | 标题、说明、右上角控件和标签栏；`agents/AgentPage.svelte`（Agent 五个标签）和 `app-content/AppContentPage.svelte`（App 内容）在它上面填各自的标签 |
 | 规则列表 | `agents/RuleList.svelte` | 经验和产品偏好：按组列出，作废 / 恢复 |
 | 备注面板 | `agents/NotePanel.svelte` | 待办和想法处理前写备注：说明、备注框、取消与确定 |
@@ -250,7 +250,7 @@ App 从后端拿、可以在管理端改的内容，侧栏只占一项，进去�
 芽豆账本订阅详情页「怎么退订」的步骤和提醒（`modules/cancel-guides/`，`/cancel-guides`），每个扣费渠道、三种语言各一份。
 数据在各台 yado_ai（`/v1/admin/yadoa/cancel-guides`）。
 
-- 内容和用户在哪没关系，所以一次发到两台：以广州的为准来改，美国不一样时会写出来，发布后就一样了。有一台没成功时另一台照常生效，再点一次「发布」只补没成功的。
+- 内容和用户在哪没关系，所以一次发到两台：以广州的为准来改，美国不一样时会写出来，发布后就一样了。有一台没成功时另一台照常生效，再点一次「发布」只补没成功的。没查到现在内容的那台不会发，页面上可以单独重试。
 - 六个渠道一起发。有空着的不能发布；改了一种语言、别的语言没跟着改的只提醒。
 - 「填回上一版」只是把上一版填进来，还要点「发布」才生效。
 - 按钮（打开支付宝、打开官网）在 App 里，这里改不了。新加渠道要 yadoA、yado_ai、这里的 `CHANNELS` 三处一起加。

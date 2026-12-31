@@ -36,6 +36,8 @@
   /** 要先登录的那套 */
   let signInServer = $state<ServerId | null>(null);
   let isBusy = $state(false);
+  /** 正在发布；单独重试没查到的服务器时不算 */
+  let isPublishing = $state(false);
   let errors = $state<string[]>([]);
   let noticeText = $state<string | null>(null);
 
@@ -44,8 +46,12 @@
   const blanks = $derived(draft === null ? [] : findBlanks(draft));
   const untranslated = $derived(draft === null || current === null ? [] : findUntranslated(current.guides, draft));
   const isEdited = $derived(draft !== null && current !== null && !isSame(draft, current.guides));
-  /** 和正在改的不一样、发布会改到的服务器 */
-  const targets = $derived(SERVERS.filter(({ id }) => draft !== null && !isSame(states[id]?.guides, draft)));
+  /** 和正在改的不一样、发布会改到的服务器；还没查到现在内容的不算，不能盖掉没看过的内容 */
+  const targets = $derived(
+    SERVERS.filter(({ id }) => draft !== null && states[id] !== undefined && !isSame(states[id]?.guides, draft)),
+  );
+  /** 还没查到现在内容的服务器；不往这里发，免得盖掉没看过的内容 */
+  const missing = $derived(SERVERS.filter(({ id }) => states[id] === undefined));
   /** 没改过，但另一套和默认那套不一样 */
   const isOutOfSync = $derived(!isEdited && targets.length > 0);
 
@@ -62,10 +68,13 @@
           states = { ...states, [id]: next };
         } catch (error) {
           failed.push(id);
-          if (isUnauthorized(error)) {
+          if (!isUnauthorized(error)) {
+            errors.push(`${serverName(id)}：${describeAiError(error, id)}`);
+          } else if (draft === null) {
             signInServer = id;
           } else {
-            errors.push(`${serverName(id)}：${describeAiError(error, id)}`);
+            // 换成登录提示会丢掉正在改的内容，只报错
+            errors.push(`${serverName(id)}：登录已失效。先把改的内容复制出来，再刷新页面重新登录`);
           }
         }
       }),
@@ -86,7 +95,9 @@
     const guides = trimmed($state.snapshot(draft));
     draft = guides;
     const servers = targets.map(({ id }) => id);
+    isPublishing = true;
     const failed = await runAll(servers, guides);
+    isPublishing = false;
     const done = servers.filter((id) => !failed.includes(id));
     if (done.length > 0) {
       noticeText = `已发布到${done.map(serverName).join('、')}，用户下次打开 App 就能看到`;
@@ -139,7 +150,7 @@
     <SignInPrompt server={signInServer} />
   {:else if draft !== null && guide !== null && current !== null}
     <div class="filters">
-      <div class="segmented channels" role="group" aria-label="扣费渠道">
+      <div class="segmented scrolls" role="group" aria-label="扣费渠道">
         {#each CHANNELS as { id, name } (id)}
           <button type="button" aria-pressed={channel === id} onclick={() => (channel = id)}>
             {name}{#if !isSame(draft[id], current.guides[id])}<span class="dot" title="改过还没发布"></span>{/if}
@@ -162,6 +173,12 @@
       {#if blanks.length > 0}<p class="muted">还没填：{blanks.join('；')}</p>{/if}
       {#if untranslated.length > 0}<p class="muted">这几处没跟着改，确认一下：{untranslated.join('；')}</p>{/if}
       {#if isOutOfSync}<p class="muted">{targets.map(({ name }) => name).join('、')}现在和{serverName(DEFAULT_SERVER)}的不一样，发布后就一样了</p>{/if}
+      {#if missing.length > 0 && !isBusy}
+        <div class="inline-row">
+          <span class="muted">没查到{missing.map(({ name }) => name).join('、')}现在的内容，这次不会发到那里</span>
+          <button class="btn" type="button" onclick={() => void runAll(missing.map(({ id }) => id))}>重试</button>
+        </div>
+      {/if}
       <div class="form-actions">
         <span class="muted when">{current.updatedAt === null ? '还没改过，用的是 App 原来的' : `${formatTime(current.updatedAt)} 改过`}</span>
         {#if isEdited}
@@ -170,7 +187,7 @@
           <button class="btn" type="button" disabled={isBusy} onclick={() => current.previous !== null && fill(current.previous)}>填回上一版</button>
         {/if}
         <button class="btn btn-primary" type="button" disabled={isBusy || targets.length === 0 || blanks.length > 0} onclick={() => void publish()}>
-          {isBusy ? '发布中…' : '发布'}
+          {isPublishing ? '发布中…' : '发布'}
         </button>
       </div>
     </section>
@@ -179,22 +196,11 @@
   {:else}
     <p class="empty">加载中…</p>
   {/if}
-  {#if noticeText !== null && !isEdited}<p class="ok-banner">{noticeText}</p>{/if}
+  {#if noticeText !== null && (!isEdited || errors.length > 0)}<p class="ok-banner">{noticeText}</p>{/if}
   {#each errors as errorText (errorText)}<p class="error-banner">{errorText}</p>{/each}
 </AppContentPage>
 
 <style>
-  .channels {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .channels button {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
   /* 改过还没发布的渠道 */
   .dot {
     display: inline-block;

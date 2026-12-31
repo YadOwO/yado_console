@@ -11,6 +11,8 @@
   /* 卡片里的内嵌面板，比页面底色再深一点 */
   --surface-sunken: #F1F1F4;
   --chip-bg: rgba(0, 0, 0, 0.05);
+  /* 透明底 logo 的衬底；深色模式也用这个浅色，免得深色的 logo 看不见 */
+  --logo-bg: #F6F3EC;
   --field: #FFFFFF;
   --field-border: rgba(0, 0, 0, 0.12);
   --field-focus: rgba(0, 0, 0, 0.55);
@@ -204,6 +206,18 @@ a:focus-visible {
   background: var(--primary);
   color: var(--on-primary);
   box-shadow: var(--shadow-sm);
+}
+
+/* 选项多的分段选择：放不下时在里面横向滚动，不撑宽页面 */
+.segmented.scrolls {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segmented.scrolls button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 select,

@@ -66,7 +66,7 @@
     <SignInPrompt server={signInServer} />
   {:else if list !== null && lineup !== null}
     <div class="filters">
-      <div class="segmented regions" role="group" aria-label="地区">
+      <div class="segmented scrolls" role="group" aria-label="地区">
         {#each regions as id (id)}
           <button type="button" aria-pressed={region === id} onclick={() => (region = id)}>{regionName(id)}</button>
         {/each}
@@ -111,17 +111,6 @@
 </AppContentPage>
 
 <style>
-  .regions {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .regions button {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
-
   .kind {
     display: flex;
     flex-direction: column;
@@ -148,7 +137,6 @@
     min-width: 0;
   }
 
-  /* logo 是透明底的，深色模式下也垫浅色，免得深色的看不见 */
   .logo {
     display: grid;
     flex-shrink: 0;
@@ -158,9 +146,14 @@
     padding: 4px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: #f6f3ec;
+    background: var(--surface-sunken);
     font-size: 11px;
     object-fit: contain;
+  }
+
+  /* logo 是透明底的，深色模式下也垫浅色，免得深色的看不见 */
+  img.logo {
+    background: var(--logo-bg);
   }
 
   .names {
