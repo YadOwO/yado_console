@@ -124,7 +124,7 @@ Mac 上的 agentd（[yado_agents](../../yado_agents)）跑四种自动流程：�
 ## App 内容
 
 App 从后端拿、可以在管理端改的内容，侧栏只占一项，进去一类一个标签（`app-content/AppContentPage.svelte`）：
-订阅图标 `/subscription-icons`、皮肤 `/skins`、截图识别 `/screenshot-rules`、怎么退订 `/cancel-guides`，各自的说明见下面几节。
+订阅图标 `/subscription-icons`、皮肤 `/skins`、截图识别 `/screenshot-rules`、怎么退订 `/cancel-guides`、银行和钱包 `/account-institutions`，各自的说明见下面几节。
 
 - 订阅图标排第一：只有它有要处理的，侧栏「App 内容」的角标就是它的，点进来直接看到。
 - 公告、会员、AI 模型、AI 错题是日常运营用的，不放进来；汇率自动更新，没有页面。
@@ -254,6 +254,14 @@ App 从后端拿、可以在管理端改的内容，侧栏只占一项，进去�
 - 六个渠道一起发。有空着的不能发布；改了一种语言、别的语言没跟着改的只提醒。
 - 「填回上一版」只是把上一版填进来，还要点「发布」才生效。
 - 按钮（打开支付宝、打开官网）在 App 里，这里改不了。新加渠道要 yadoA、yado_ai、这里的 `CHANNELS` 三处一起加。
+
+## 银行和钱包
+
+芽豆账本新建账户时每个地区能选的银行、钱包（`modules/account-institutions/`，`/account-institutions`），**只能看**。
+直接取 App 用的公开接口（各台 yado_ai 的 `/v1/yadoa/account-institutions`），看到的就是 App 拿到的。
+
+- 名单和 logo 写在 yado_ai 的代码里（`modules/yadoa/account-institutions/institutions.ts`、`assets/account-institutions/`），加一家要改代码再发布：logo 要照 App 的手绘风格画，发布过的不能删、代码不能改。
+- 看的是广州的；美国不一样时会写出来，多半是只有一台发布了新版。
 
 ## AI 错题
 
