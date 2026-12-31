@@ -28,6 +28,7 @@
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
   import SignInPrompt from '../../lib/SignInPrompt.svelte';
+  import AppContentPage from '../app-content/AppContentPage.svelte';
   import {
     applyCandidate,
     CATEGORY_FILTERS,
@@ -520,17 +521,13 @@
   <time class="muted time" datetime={time} title={formatFullTime(time)}>{formatTime(time)}</time>
 {/snippet}
 
-<section class="page">
-  <header class="page-header wraps">
-    <div class="page-title">
-      <h1>订阅图标</h1>
-      <p class="page-sub">芽豆账本按订阅名找到的服务图标；美国、广州两台的图标库各学各的</p>
-    </div>
+<AppContentPage active="subscriptionIcons" sub="芽豆账本按订阅名找到的服务图标；美国、广州两台的图标库各学各的">
+  {#snippet actions()}
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => setFilter({ ...currentFilter(), server: id })} />
       <button class="btn" type="button" onclick={() => void reload()} disabled={isLoading}>刷新</button>
     </div>
-  </header>
+  {/snippet}
 
   <div class="filters">
     <div class="segmented groups" role="group" aria-label="分组">
@@ -776,7 +773,7 @@
       </div>
     {/if}
   {/if}
-</section>
+</AppContentPage>
 
 <style>
   .count {

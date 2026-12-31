@@ -2,7 +2,8 @@
   /**
    * 管理端根组件：确认登录与管理员身份，再按路径显示页面。
    *
-   * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面。
+   * 侧栏按功能分组，每个功能覆盖全部产品，页面内再按产品筛选；以后加功能只需加一个导航项和对应页面，
+   * App 从后端拿的内容（订阅图标、皮肤、截图识别）归在「App 内容」一项里，加一类只多一个标签。
    * 登录和管理员校验只看美国；意见反馈、会员、公告、订阅图标、AI 模型、AI 错题、截图识别页默认看广州、可以切到美国，侧栏的待处理数是两套加起来的。
    * 本机版（由 agentd 提供）不登录，侧栏只有 Agent，也没有账号栏。
    */
@@ -10,7 +11,7 @@
 
   import {
     adminStatus,
-    iconIssues,
+    iconIssueCount,
     pendingCountOf,
     refreshAdminStatus,
     refreshBadges,
@@ -77,8 +78,10 @@
   /** 美国和广州加起来的待处理反馈单数；没登录广州时只算美国 */
   const pendingCount = $derived((pendingCountOf('us') ?? 0) + (pendingCountOf('cn') ?? 0));
   const agentInboxCount = $derived(adminStatus.value?.agentInboxCount ?? 0);
-  /** 订阅图标「图标不对」加「没找到」，美国和广州加起来 */
-  const iconIssueCount = $derived(Object.values(iconIssues).reduce((sum, count) => sum + count, 0));
+  /** 「App 内容」下面的几页，见 app-content/AppContentPage.svelte */
+  const isAppContentPage = $derived(
+    route.name === 'subscriptionIcons' || route.name === 'skins' || route.name === 'screenshotRules',
+  );
   const isAgentPage = $derived(route.name.startsWith('agent'));
   /** 账号头像上显示的首字 */
   const accountInitial = $derived(displayName.trim().slice(0, 1).toUpperCase());
@@ -171,10 +174,7 @@
 {#snippet announcementIcon()}
   <path d="M4.5 10v4h3l8 4.5v-13l-8 4.5zM18.5 9.5a4 4 0 0 1 0 5" stroke-linejoin="round" stroke-linecap="round" />
 {/snippet}
-{#snippet skinIcon()}
-  <path d="M12 4.5l1.9 5.6 5.6 1.9-5.6 1.9L12 19.5l-1.9-5.6L4.5 12l5.6-1.9z" stroke-linejoin="round" />
-{/snippet}
-{#snippet subscriptionIcon()}
+{#snippet appContentIcon()}
   <rect x="4.5" y="4.5" width="6.5" height="6.5" rx="1.8" />
   <rect x="13" y="4.5" width="6.5" height="6.5" rx="1.8" />
   <rect x="4.5" y="13" width="6.5" height="6.5" rx="1.8" />
@@ -186,9 +186,6 @@
 {/snippet}
 {#snippet aiImproveIcon()}
   <path d="M6 4.5h12v15H6zM9.5 9.5l5 5M14.5 9.5l-5 5" stroke-linejoin="round" stroke-linecap="round" />
-{/snippet}
-{#snippet screenshotIcon()}
-  <path d="M8 4.5H6.5a2 2 0 0 0-2 2V8M16 4.5h1.5a2 2 0 0 1 2 2V8M8 19.5H6.5a2 2 0 0 1-2-2V16M16 19.5h1.5a2 2 0 0 0 2-2V16M8.5 10.5h7M8.5 13.5h4.5" stroke-linecap="round" />
 {/snippet}
 {#snippet agentIcon()}
   <rect x="4.5" y="8" width="15" height="11" rx="3" />
@@ -207,11 +204,9 @@
           {@render navItem('/feedback', '意见反馈', route.name === 'tickets' || route.name === 'conversation', feedbackIcon, pendingCount, '条待处理')}
           {@render navItem('/memberships', '会员', route.name === 'memberships', membershipIcon)}
           {@render navItem('/announcements', '公告', route.name === 'announcements' || route.name === 'announcement', announcementIcon)}
-          {@render navItem('/skins', '皮肤', route.name === 'skins', skinIcon)}
-          {@render navItem('/subscription-icons', '订阅图标', route.name === 'subscriptionIcons', subscriptionIcon, iconIssueCount, '个要处理')}
+          {@render navItem('/subscription-icons', 'App 内容', isAppContentPage, appContentIcon, iconIssueCount(), '个要处理')}
           {@render navItem('/ai-model', 'AI 模型', route.name === 'aiModel', aiModelIcon)}
           {@render navItem('/ai-improve', 'AI 错题', route.name === 'aiImprove', aiImproveIcon)}
-          {@render navItem('/screenshot-rules', '截图识别', route.name === 'screenshotRules', screenshotIcon)}
         {/if}
         {@render navItem('/agents', 'Agent', isAgentPage, agentIcon, agentInboxCount, '条待办')}
         {#if LOGTO_ADMIN_LINKS.length > 0}

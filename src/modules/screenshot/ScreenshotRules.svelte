@@ -14,6 +14,7 @@
   import { navigate, queryParam } from '../../lib/router.svelte';
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
   import SignInPrompt from '../../lib/SignInPrompt.svelte';
+  import AppContentPage from '../app-content/AppContentPage.svelte';
   import { fetchOverview, type IFlowField, type IOverview, type Prompts, type Rules, type RuleValue } from './api';
   import ConfigBar from './ConfigBar.svelte';
   import RuleField from './RuleField.svelte';
@@ -77,12 +78,8 @@
   });
 </script>
 
-<section class="page">
-  <header class="page-header wraps">
-    <div class="page-title">
-      <h1>截图识别</h1>
-      <p class="page-sub">芽豆账本怎么认付款截图。改完先测试，截图都认准才能发布；App 自动下载，下一张起用</p>
-    </div>
+<AppContentPage active="screenshotRules" sub="芽豆账本怎么认付款截图。改完先测试，截图都认准才能发布；App 自动下载，下一张起用">
+  {#snippet actions()}
     <div class="filters">
       <div class="segmented" role="group" aria-label="看什么">
         <button type="button" aria-pressed={tab === 'flow'} onclick={() => (tab = 'flow')}>识别流程</button>
@@ -90,7 +87,7 @@
       </div>
       <ServerSwitch {server} onSelect={(next) => navigate(withServer(PAGE_PATH, next), { replace: true })} />
     </div>
-  </header>
+  {/snippet}
 
   {#if errorText !== null}<p class="error-banner">{errorText}</p>{/if}
 
@@ -168,7 +165,7 @@
       {#if tab === 'samples'}<Samples {server} options={current.options} />{/if}
     {/key}
   {/if}
-</section>
+</AppContentPage>
 
 <style>
   /* 改到哪一步都够得着测试和发布 */
