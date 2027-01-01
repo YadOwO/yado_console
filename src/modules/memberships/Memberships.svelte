@@ -280,6 +280,8 @@
   });
 
   onDestroy(() => {
+    // 作废还没回来的请求，免得离开后又改地址栏、跳回会员页
+    loadVersion += 1;
     if (copyTimer !== null) {
       clearTimeout(copyTimer);
     }
