@@ -74,11 +74,11 @@
     </div>
 
     {#each KINDS as kind (kind.id)}
-      {@const institutions = find(lineup[kind.id])}
+      {@const institutions = find(lineup[kind.lineup]).filter(({ isPayLater = false }) => isPayLater === kind.isPayLater)}
       <section class="kind">
         <h2>{kind.name} <span class="muted">{institutions.length}</span></h2>
         {#if institutions.length === 0}
-          <p class="muted">没有单独列，App 里只有「其他」</p>
+          <p class="muted">{kind.isPayLater ? '当地没有，App 里不显示这一类' : '没有单独列，App 里只有「其他」'}</p>
         {:else}
           <ul class="card institutions">
             {#each institutions as { code, names, logo } (code)}

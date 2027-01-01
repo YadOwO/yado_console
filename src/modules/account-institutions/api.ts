@@ -8,6 +8,8 @@ import { request } from '../../lib/http';
 /** 一家银行、钱包 */
 export interface IInstitution {
   code: string;
+  /** 是不是信用支付（花呗、月付这类）：和信用卡列在同一份里，App 分成两类；旧的后端不带 */
+  isPayLater?: boolean;
   names: { 'zh-Hans': string; 'zh-Hant': string; en: string };
   /** logo 的文件名；没有图时为 null，App 显示通用图标 */
   logo: string | null;
@@ -28,11 +30,12 @@ export interface IInstitutionList {
   defaultLineup: ILineup;
 }
 
-/** 三类，名字和 App 里新建账户时的一样，按页面上的顺序 */
+/** 各类，名字和 App 里新建账户时的一样，按页面上的顺序；lineup 是取名单里的哪一份 */
 export const KINDS = [
-  { id: 'wallets', name: '虚拟账户' },
-  { id: 'banks', name: '储蓄卡' },
-  { id: 'credits', name: '信用卡' },
+  { id: 'wallets', name: '虚拟账户', lineup: 'wallets', isPayLater: false },
+  { id: 'banks', name: '储蓄卡', lineup: 'banks', isPayLater: false },
+  { id: 'credits', name: '信用卡', lineup: 'credits', isPayLater: false },
+  { id: 'payLater', name: '信用支付', lineup: 'credits', isPayLater: true },
 ] as const;
 
 /** 没有单独排的地区 */
