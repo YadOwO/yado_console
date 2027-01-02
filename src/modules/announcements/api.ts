@@ -84,10 +84,17 @@ export interface IAnnouncement extends IContent {
   stats: {
     shown: number;
     primary: number;
+    /** 点了「知道了」；旧版 hub 没有这个字段 */
+    acknowledge?: number;
+    /** 没点按钮、直接划掉；旧版 hub 没有这个字段 */
+    swipe?: number;
+    /** 老版本 App 关掉的，分不清点了「知道了」还是划掉 */
     dismiss: number;
     claimed: number;
     guestShown: number;
     guestPrimary: number;
+    guestAcknowledge?: number;
+    guestSwipe?: number;
     guestDismiss: number;
   };
 }
@@ -122,7 +129,7 @@ export interface IReceipt {
   seq: number;
   userId: string;
   shownAt: string | null;
-  action: 'primary' | 'dismiss' | null;
+  action: 'primary' | 'acknowledge' | 'swipe' | 'dismiss' | null;
   actionAt: string | null;
   claimedAt: string | null;
   appVersion: string | null;
@@ -251,6 +258,26 @@ export function stateOf(item: IAnnouncement): { label: string; tone: 'resolved' 
     return { label: '已结束', tone: 'neutral' };
   }
   return { label: '生效中', tone: 'resolved' };
+}
+
+/** 没点主按钮的人怎么关掉的，用在统计和名单里；dismiss 是老版本 App 报的，分不清 */
+export const CLOSE_LABELS: Record<Exclude<NonNullable<IReceipt['action']>, 'primary'>, string> = {
+  acknowledge: '点「知道了」',
+  swipe: '划掉',
+  dismiss: '用老版本关掉（分不清哪种）',
+};
+
+/** 各种关法各有多少，照这个顺序写；只有老版本的数时不写前两个 0，免得看成没人点「知道了」 */
+export function closeCounts(acknowledge: number | undefined, swipe: number | undefined, dismiss: number): { label: string; count: number }[] {
+  const known = [
+    { label: CLOSE_LABELS.acknowledge, count: acknowledge ?? 0 },
+    { label: CLOSE_LABELS.swipe, count: swipe ?? 0 },
+  ];
+  const unclear = { label: CLOSE_LABELS.dismiss, count: dismiss };
+  if (dismiss === 0) {
+    return known;
+  }
+  return known.some((item) => item.count > 0) ? [...known, unclear] : [unclear];
 }
 
 /** 主按钮的文字，和 App 里的一样；没有主按钮时为 null */
