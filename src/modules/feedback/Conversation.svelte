@@ -1,6 +1,7 @@
 <script lang="ts">
   /**
    * 对话详情：一个用户在一个产品下的全部消息，按反馈单分段，可以回复和修改最新一单的状态。
+   * 主动发起的对话一开始是空的，写第一条发出去用户才会看到；我们发的每条下面显示用户读了没有。
    *
    * 打开期间每 15 秒（页面可见时）拉一次最新消息，回到页面时立即拉一次。
    * 对话在哪套服务器由地址栏的 ?server= 决定（列表页生成链接时带上），默认的广州不写。
@@ -13,6 +14,7 @@
   import { COPY_FEEDBACK_MS, copyText } from '../../lib/clipboard';
   import { formatFullTime, formatTime } from '../../lib/format';
   import { ApiError, errorMessage, isUnauthorized } from '../../lib/http';
+  import { lookupAdminUsers } from '../../lib/hub';
   import { pollWhileVisible } from '../../lib/poll';
   import {
     diagnosticKindLabel,
@@ -70,6 +72,8 @@
   let isPreparing = $state(false);
   let fileInput = $state<HTMLInputElement>();
   let isCopied = $state(false);
+  /** 用户的昵称、用户名或邮箱，确认没找错人；查不到时只显示用户 ID */
+  let userLabel = $state<string | null>(null);
   let scroller = $state<HTMLElement>();
 
   /** 发送中或发送失败的回复：重试同样内容时沿用同一个 ID，网络抖动也不会重复回复 */
@@ -143,6 +147,28 @@
     return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < STICK_TO_BOTTOM_PX;
   }
 
+  /** 我们发的消息读了没有；用户消息，或 hub 还没返回已读位置时为 null */
+  function readText(message: IMessage): string | null {
+    const readSeq = conversation?.userReadSeq;
+    if (message.sender !== 'admin' || readSeq === undefined) {
+      return null;
+    }
+    if (message.seq > readSeq) {
+      return '未读';
+    }
+    return message.readAt == null ? '已读' : `已读 ${formatTime(message.readAt)}`;
+  }
+
+  /** 查用户叫什么；失败时不提示，照样显示用户 ID */
+  async function loadUserLabel(userId: string): Promise<void> {
+    try {
+      const user = (await lookupAdminUsers(server, [userId]))[userId];
+      userLabel = user?.name ?? user?.username ?? user?.primaryEmail ?? null;
+    } catch {
+      // 只是辅助信息，查不到就算了
+    }
+  }
+
   /** 渲染完成后滚到最新消息 */
   async function scrollToBottom(): Promise<void> {
     await tick();
@@ -158,6 +184,7 @@
       conversation = detail;
       messages = [...page.messages].reverse();
       nextBefore = page.nextBefore;
+      void loadUserLabel(detail.userId);
       await scrollToBottom();
     } catch (error) {
       loadError = errorMessage(error);
@@ -165,7 +192,7 @@
     }
   }
 
-  /** 后台刷新：拉最新一页，补上新消息；失败时不打扰，下次再试 */
+  /** 后台刷新：拉最新一页，补上新消息、更新已读时间；失败时不打扰，下次再试 */
   async function refreshLatest(): Promise<void> {
     if (isRefreshing || conversation === null) {
       return;
@@ -175,6 +202,8 @@
       const shouldStick = isNearBottom();
       const [detail, page] = await Promise.all([getConversation(server, id), listMessages(server, id)]);
       conversation = detail;
+      const latest = new Map(page.messages.map((message) => [message.seq, message]));
+      messages = messages.map((message) => latest.get(message.seq) ?? message);
       const lastSeq = messages.at(-1)?.seq ?? 0;
       const newer = page.messages.filter((message) => message.seq > lastSeq).reverse();
       if (newer.length === 0) {
@@ -350,6 +379,10 @@
       clearImages();
       appendMessage(message);
       await scrollToBottom();
+      if (latestTicket === null) {
+        // 主动发起的第一条：发出去才有反馈单，拉一次把它的状态带回来
+        void refreshLatest();
+      }
       if (shouldResolve && latestTicket?.status === 'pending') {
         await setStatus('resolved');
       }
@@ -404,6 +437,9 @@
           <span class="tag">{serverName(server)}</span>
         {/if}
         <span class="tag">{productName(conversation.product)}</span>
+        {#if userLabel !== null}
+          <span class="name">{userLabel}</span>
+        {/if}
         <button class="user mono" type="button" title="复制 Logto 用户 ID" onclick={() => void copyUserId()}>
           {isCopied ? '已复制' : conversation.userId}
         </button>
@@ -454,6 +490,9 @@
           </button>
         </div>
       {/if}
+      {#if rows.length === 0}
+        <p class="empty">还没有消息。写一句发出去，用户会在 App 的意见反馈里看到。</p>
+      {/if}
       {#each rows as row (row.key)}
         {#if row.kind === 'divider'}
           <div class="divider">
@@ -482,6 +521,9 @@
               </time>
               {#if row.device !== null}
                 <span class="mono">· {row.device}</span>
+              {/if}
+              {#if readText(row.message) !== null}
+                <span title={row.message.readAt == null ? undefined : formatFullTime(row.message.readAt)}>· {readText(row.message)}</span>
               {/if}
             </div>
             {#if row.message.diagnostics != null && row.message.diagnostics.length > 0}
@@ -513,7 +555,7 @@
     <textarea
       bind:value={draft}
       rows="3"
-      placeholder="回复用户…（⌘ / Ctrl + Enter 发送）"
+      placeholder="{rows.length === 0 ? '写给用户' : '回复用户'}…（⌘ / Ctrl + Enter 发送）"
       aria-label="回复内容"
       disabled={conversation === null}
       readonly={isSending}
@@ -582,6 +624,13 @@
     min-width: 0;
   }
 
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .user {
     min-width: 0;
     overflow: hidden;
@@ -597,6 +646,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-left: auto;
+  }
+
+  /* 手机上昵称和用户 ID 单独占一行，不和按钮挤 */
+  @media (max-width: 600px) {
+    .who {
+      flex-basis: 100%;
+      order: 1;
+    }
   }
 
   .device {
