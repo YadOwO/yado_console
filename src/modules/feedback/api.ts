@@ -2,9 +2,10 @@
  * 意见反馈的管理接口：yado_hub `/v1/admin/feedback/*`，结构以 yado_hub 的 openapi.json 为准。
  *
  * 每个用户在每个产品下只有一个对话，后端按消息自动拆成反馈单；管理员回复归入最新一单，不改变状态。
+ * 管理员也可以主动发起对话，先发的这一单直接算已处理，用户回复后新开一单待处理。
  * 美国、广州的反馈各存在自己的 yado_hub 里，每个接口都要指明查哪套服务器；对话 ID 只在它所在的那套里有效。
  */
-import type { ServerId } from '../../lib/config';
+import type { ProductCode, ServerId } from '../../lib/config';
 import { HUBS } from '../../lib/hub';
 import { request, requestBlob } from '../../lib/http';
 
@@ -66,8 +67,10 @@ export interface IConversation {
   product: string;
   /** Logto 用户 ID */
   userId: string;
+  /** 用户读到哪条：管理员消息的 seq 不大于它就是已读（旧版 hub 不返回该字段） */
+  userReadSeq?: number;
   createdAt: string;
-  /** 全部反馈单，从旧到新 */
+  /** 全部反馈单，从旧到新；刚打开、还没发消息的对话是空数组 */
   tickets: ITicket[];
 }
 
@@ -102,6 +105,8 @@ export interface IMessage {
   clientInfo: IClientInfo | null;
   /** 用户勾选后附带的 MetricKit 诊断；没有时为 null（旧版 hub 不返回该字段） */
   diagnostics?: IDiagnostic[] | null;
+  /** 用户第一次读到这条管理员消息的时间；没读、或开始记时间之前读过的为 null（旧版 hub 不返回该字段） */
+  readAt?: string | null;
 }
 
 /** 诊断类型：崩溃、卡顿、磁盘写入异常 */
@@ -143,6 +148,14 @@ const PAGE_SIZE = 30;
 export function listTickets(server: ServerId, filter: ITicketFilter): Promise<ITicketPage> {
   return request<ITicketPage>(HUBS[server], '/v1/admin/feedback/tickets', {
     query: { status: filter.status, product: filter.product, before: filter.before, limit: PAGE_SIZE },
+  });
+}
+
+/** 主动发起对话：打开用户在某个产品下的对话，没有就建一个空的；用户 ID 要先核对过存在 */
+export function openConversation(server: ServerId, product: ProductCode, userId: string): Promise<IConversation> {
+  return request<IConversation>(HUBS[server], '/v1/admin/feedback/conversations', {
+    method: 'POST',
+    body: { product, userId },
   });
 }
 
