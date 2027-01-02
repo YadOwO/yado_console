@@ -236,6 +236,8 @@ App 从后端拿、可以在管理端改的内容，侧栏只占一项，进去�
   - 视频和静态图一次全选，按文件名认语言和深浅色（`clips.ts`），如 `zh-Hans-light.mp4`、`zh-Hans-light.png`。
   - 能跳转的 App 页面在 `api.ts` 的 `APP_PAGES`，和 yadoA 的 `AnnouncementPage` 一致；App 不认识的页面不显示按钮。
 - 详情（`Detail.svelte`）：弹窗的样子（和写公告共用 `PreviewPane.svelte`，能切语言和深浅色），以及谁看了。登录用户一人一行；没登录的只有总数。指定用户的公告还能看谁没看到。
+- 点「知道了」和直接划掉分开算；老版本 App 报的分不清，单独一栏写「用老版本关掉」（`api.ts` 的 `closeCounts`，列表和详情共用）。
+  记的是最后一次：划掉以后又从首页小纸条点开、点了按钮的，算到点的那种里。
 - 预览本地选的视频用 `blob:` 地址，nginx 的 CSP `media-src`、`img-src` 要放行；已经发出去的视频在头像桶里
   （广州、dev 是 `avatar.yado1225.top`，美国是腾讯云硅谷的 COS 域名），`media-src` 也要放行，换桶或换域名时一起改。
 

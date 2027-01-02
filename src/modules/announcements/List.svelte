@@ -13,6 +13,7 @@
   import ServerSwitch from '../../lib/ServerSwitch.svelte';
   import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import {
+    closeCounts,
     deleteDraft,
     fetchAnnouncements,
     fetchDrafts,
@@ -136,7 +137,7 @@
   <header class="page-header wraps">
     <div class="page-title">
       <h1>公告</h1>
-      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物隔天再提醒，最多三次。先试发给自己看过才能发，发布后不能改，只能停用</p>
+      <p class="page-sub">用户打开芽豆账本时弹出来，每条只弹一次；没领的礼物、两秒内就划掉的，收进首页汇总框底下的小纸条。先试发给自己看过才能发，发布后不能改，只能停用</p>
     </div>
     <div class="filters">
       <ServerSwitch {server} onSelect={(id) => navigate(withServer('/announcements', id), { replace: true })} />
@@ -210,7 +211,9 @@
             · {formatTime(item.createdAt)}发{item.endsAt === null ? '' : `，${formatTime(item.endsAt)}结束`}
           </p>
           <p>
-            {stats.shown} 人看到，{stats.primary} 人点了按钮，{stats.dismiss} 人点「知道了」或划掉{item.gift === null ? '' : `，${stats.claimed} 人领到`}
+            {stats.shown} 人看到，{stats.primary} 人点了按钮，{closeCounts(stats.acknowledge, stats.swipe, stats.dismiss)
+              .map(({ label, count }) => `${count} 人${label}`)
+              .join('，')}{item.gift === null ? '' : `，${stats.claimed} 人领到`}
             {#if stats.guestShown > 0}
               <span class="muted">（没登录的看到 {stats.guestShown} 次，点按钮 {stats.guestPrimary} 次）</span>
             {/if}

@@ -10,7 +10,7 @@
   import { lookupAdminUsers, type IAdminUserProfile } from '../../lib/hub';
   import { queryParam } from '../../lib/router.svelte';
   import SignInPrompt from '../../lib/SignInPrompt.svelte';
-  import { fetchReceipts, giftText, primaryLabel, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
+  import { CLOSE_LABELS, closeCounts, fetchReceipts, giftText, primaryLabel, type IAnnouncement, type IReceipt, type ReceiptFilter } from './api';
   import PreviewPane from './PreviewPane.svelte';
 
   const { id }: { id: string } = $props();
@@ -68,7 +68,7 @@
     if (item.shownAt === null) return '还没看到';
     if (item.claimedAt !== null) return `领到了 · ${formatFullTime(item.claimedAt)}`;
     if (item.action === 'primary') return `点了「${primary ?? '按钮'}」${announcement?.gift ? '，没领成' : ''}`;
-    return item.action === 'dismiss' ? '点「知道了」或划掉' : '看到了，没点';
+    return item.action === null ? '看到了，没点' : CLOSE_LABELS[item.action];
   }
 
   $effect(() => {
@@ -84,8 +84,11 @@
     <div class="page-title">
       <h1>{announcement?.texts['zh-Hans'].title ?? '公告'}</h1>
       {#if announcement !== null}
+        {@const { shown, guestShown, guestPrimary, guestAcknowledge, guestSwipe, guestDismiss } = announcement.stats}
         <p class="page-sub">
-          {announcement.stats.shown} 人看到。没登录的看到 {announcement.stats.guestShown} 次、点按钮 {announcement.stats.guestPrimary} 次、关掉 {announcement.stats.guestDismiss} 次，不知道是谁
+          {shown} 人看到。没登录的看到 {guestShown} 次、点按钮 {guestPrimary} 次、{closeCounts(guestAcknowledge, guestSwipe, guestDismiss)
+            .map(({ label, count }) => `${label} ${count} 次`)
+            .join('、')}，不知道是谁
         </p>
       {/if}
     </div>
