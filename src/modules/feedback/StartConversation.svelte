@@ -25,6 +25,11 @@
     isClosed = true;
   });
 
+  /** 等结果期间组件关掉了，或切到了另一台服务器：晚到的结果不要了 */
+  function isStale(target: ServerId): boolean {
+    return isClosed || server !== target;
+  }
+
   /** 找到人并打开对话 */
   async function open(): Promise<void> {
     const entry = who.trim();
@@ -35,17 +40,23 @@
     isOpening = true;
     errorText = null;
     try {
-      const user = (await resolveUsers(target, [entry])).found[0];
+      const resolved = await resolveUsers(target, [entry]);
+      if (isStale(target)) {
+        return;
+      }
+      const user = resolved.found[0];
       if (user === undefined) {
         errorText = `${serverName(target)}服务器上没有这个账号，换一台服务器或核对一下再试`;
         return;
       }
       const conversation = await openConversation(target, product, user.userId);
-      if (!isClosed) {
+      if (!isStale(target)) {
         navigate(conversationHref(target, conversation.id));
       }
     } catch (error) {
-      errorText = errorMessage(error);
+      if (!isStale(target)) {
+        errorText = errorMessage(error);
+      }
     } finally {
       isOpening = false;
     }
