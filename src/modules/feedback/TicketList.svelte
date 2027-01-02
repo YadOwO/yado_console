@@ -25,6 +25,7 @@
   import SignInPrompt from '../../lib/SignInPrompt.svelte';
   import { listTickets, statusLabel, type ITicketListItem, type TicketStatus } from './api';
   import { conversationHref, feedbackNav } from './nav';
+  import StartConversation from './StartConversation.svelte';
 
   /** 状态筛选：多一个「全部」 */
   type StatusFilter = TicketStatus | 'all';
@@ -47,6 +48,8 @@
   let errorText = $state<string | null>(null);
   /** 选了广州但还没登录广州（或广州的登录已失效）：显示登录按钮，不显示列表 */
   let needsSignIn = $state(false);
+  /** 是否展开「发起对话」 */
+  let isStarting = $state(false);
   /** 每次从第一页加载时递增；筛选切换后丢弃旧请求的结果 */
   let loadVersion = 0;
 
@@ -208,8 +211,15 @@
         {/each}
       </select>
       <button class="btn" type="button" onclick={() => void reload()} disabled={isLoading}>刷新</button>
+      <button class="btn btn-primary" type="button" disabled={needsSignIn || isStarting} onclick={() => (isStarting = true)}>
+        发起对话
+      </button>
     </div>
   </header>
+
+  {#if isStarting && !needsSignIn}
+    <StartConversation {server} onCancel={() => (isStarting = false)} />
+  {/if}
 
   {#if errorText !== null}
     <p class="error-banner">{errorText}</p>
